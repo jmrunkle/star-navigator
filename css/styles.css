@@ -825,6 +825,9 @@ input[type="text"]:not(.answer-box) {
 }
 
 .key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid var(--border);
     color: var(--text);
@@ -846,7 +849,13 @@ input[type="text"]:not(.answer-box) {
 
 .key-fn {
     color: var(--gold);
-    font-size: 1.08rem;
+    font-size: 1.2rem;
+}
+
+.key-icon {
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
 }
 
 .submit-btn {
