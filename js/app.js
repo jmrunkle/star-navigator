@@ -80,7 +80,7 @@ function showView(viewId) {
     ['homeView', 'trackView', 'practiceView', 'resultsView'].forEach(id => {
         el(id).hidden = id !== viewId;
     });
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    window.scrollTo(0, 0);
 }
 
 function countMasteredInTrack(progress, trackName) {
@@ -251,6 +251,14 @@ function startSession(mode, track, stage = null) {
     updateAssistChips();
     renderQuestion();
     showView('practiceView');
+    focusAnswerBox();
+}
+
+function focusAnswerBox() {
+    const box = el('answerBox');
+    if (box && !el('practiceView').hidden) {
+        box.focus({ preventScroll: true });
+    }
 }
 
 function updateAssistChips() {
@@ -348,8 +356,10 @@ function renderQuestion() {
     el('progressBarFill').style.width = `${(session.index / total) * 100}%`;
     el('equationDisplay').textContent = `${q.a} ${q.op} ${q.b} = ?`;
     el('hintDisplay').textContent = session.assist === 'pure' ? '' : `Trick: ${q.hint}`;
-    el('answerBox').textContent = session.input;
-    el('answerBox').className = 'answer-box';
+    const answerBox = el('answerBox');
+    answerBox.value = session.input;
+    answerBox.readOnly = false;
+    answerBox.className = 'answer-box';
     el('feedbackMsg').textContent = '';
     el('submitAnswerBtn').textContent = 'Check Answer';
     renderVisual(q);
@@ -368,6 +378,7 @@ function submitAnswer() {
     const val = Number(session.input);
     const key = `${q.a}${q.op}${q.b}`;
     session.answered = true;
+    el('answerBox').readOnly = true;
 
     if (val === q.ans) {
         session.correct++;
@@ -404,6 +415,7 @@ function nextQuestion() {
         finishSession();
     } else {
         renderQuestion();
+        focusAnswerBox();
     }
 }
 
@@ -475,7 +487,7 @@ function handleKeyInput(key) {
     if (key === 'clear') session.input = '';
     else if (key === 'back') session.input = session.input.slice(0, -1);
     else if (/^\d$/.test(key) && session.input.length < 4) session.input += key;
-    el('answerBox').textContent = session.input;
+    el('answerBox').value = session.input;
 }
 
 function refreshCurrentLandingView() {
@@ -528,29 +540,84 @@ el('keypad').addEventListener('click', e => {
     if (btn) handleKeyInput(btn.dataset.key);
 });
 
-document.addEventListener('keydown', e => {
+el('answerBox').addEventListener('input', e => {
+    if (!session || session.answered) {
+        e.target.value = session ? session.input : '';
+        return;
+    }
+    const cleaned = e.target.value.replace(/\D/g, '').slice(0, 4);
+    session.input = cleaned;
+    e.target.value = cleaned;
+});
+
+function getTypedDigit(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return null;
+    const code = e.code || '';
+    if (/^\d$/.test(e.key)) return e.key;
+    if (/^Numpad(\d)$/.test(code)) return code.slice(6);
+    if (/^Digit(\d)$/.test(code) && !e.shiftKey) return code.slice(5);
+    return null;
+}
+
+window.addEventListener('keydown', e => {
+    const profileModalOpen = !el('profileModal').hidden;
+    const settingsModalOpen = !el('settingsModal').hidden;
+
     if (e.key === 'Escape') {
-        if (!el('profileModal').hidden) {
+        if (profileModalOpen) {
             el('profileModal').hidden = true;
             return;
         }
-        if (!el('settingsModal').hidden) {
+        if (settingsModalOpen) {
             el('settingsModal').hidden = true;
             return;
         }
     }
-    if (el('practiceView').hidden) return;
-    if (e.key === 'Enter') {
+
+    if (profileModalOpen || settingsModalOpen) return;
+    if (el('practiceView').hidden || !session) return;
+
+    const answerBox = el('answerBox');
+    const inAnswerBox = e.target === answerBox;
+    const targetTag = e.target?.tagName;
+    if (!inAnswerBox && (targetTag === 'INPUT' || targetTag === 'TEXTAREA')) return;
+
+    if (e.key === 'Enter' || e.code === 'NumpadEnter') {
         e.preventDefault();
         submitAnswer();
-    } else if (e.key === 'Backspace') {
-        handleKeyInput('back');
-    } else if (e.key === 'Escape') {
-        handleKeyInput('clear');
-    } else if (/^\d$/.test(e.key)) {
-        handleKeyInput(e.key);
+        return;
     }
-});
+
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        handleKeyInput('clear');
+        return;
+    }
+
+    // When focused inside answerBox, let native <input> handle normal typing and Backspace/Delete,
+    // except NumLock-off Numpad keys which browsers don't insert as digits.
+    if (inAnswerBox) {
+        if (/^Numpad(\d)$/.test(e.code || '') && !/^\d$/.test(e.key)) {
+            e.preventDefault();
+            handleKeyInput(e.code.slice(6));
+        }
+        return;
+    }
+
+    if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleKeyInput('back');
+    } else if (e.key === 'Delete') {
+        e.preventDefault();
+        handleKeyInput('clear');
+    } else {
+        const digit = getTypedDigit(e);
+        if (digit !== null) {
+            e.preventDefault();
+            handleKeyInput(digit);
+        }
+    }
+}, true);
 
 document.querySelectorAll('#practiceAssistToggle .chip').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -564,6 +631,7 @@ document.querySelectorAll('#practiceAssistToggle .chip').forEach(btn => {
 el('profileSelect').addEventListener('change', e => {
     store.activeId = e.target.value;
     saveStore(store);
+    e.target.blur();
     refreshCurrentLandingView();
 });
 

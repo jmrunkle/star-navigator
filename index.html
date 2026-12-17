@@ -271,11 +271,18 @@
                 ></div>
 
                 <div class="answer-row">
-                    <div
+                    <input
                         id="answerBox"
                         class="answer-box"
-                        aria-live="polite"
-                    ></div>
+                        type="text"
+                        inputmode="none"
+                        autocomplete="off"
+                        autocorrect="off"
+                        spellcheck="false"
+                        maxlength="4"
+                        aria-label="Your answer"
+                        placeholder="?"
+                    />
                     <div
                         id="feedbackMsg"
                         class="feedback-msg"

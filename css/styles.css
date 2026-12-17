@@ -77,7 +77,7 @@ body {
 .key:focus-visible,
 .chip:focus-visible,
 select:focus-visible,
-input:focus-visible {
+input:not(.answer-box):focus-visible {
     outline: 3px solid var(--cyan);
     outline-offset: 2px;
 }
@@ -116,7 +116,7 @@ input:focus-visible {
 }
 
 select,
-input[type="text"] {
+input[type="text"]:not(.answer-box) {
     background: #0d1733;
     color: var(--text);
     border: 1px solid var(--border);
@@ -775,27 +775,39 @@ input[type="text"] {
 }
 
 .answer-box {
-    min-width: 140px;
-    height: 62px;
-    padding: 0 22px;
+    width: 170px;
+    height: 64px;
+    padding: 0 18px;
     border-radius: 16px;
     border: 2.5px solid var(--cyan);
     background: #0a142e;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    color: var(--text);
+    font-family: inherit;
+    text-align: center;
     font-size: 2.15rem;
     font-weight: 800;
+    caret-color: var(--cyan);
+}
+
+.answer-box::placeholder {
+    color: rgba(166, 184, 222, 0.35);
+}
+
+.answer-box:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(92, 225, 230, 0.28);
 }
 
 .answer-box.correct {
     border-color: var(--green);
     color: var(--green);
+    caret-color: transparent;
 }
 
 .answer-box.wrong {
     border-color: var(--red);
     color: var(--red);
+    caret-color: transparent;
 }
 
 .feedback-msg {
