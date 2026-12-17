@@ -18,7 +18,24 @@ import { playCorrect, playWrong, playLevelUp } from './audio.js';
 
 const store = loadStore();
 
+const TRACK_META = {
+    addition: {
+        name: 'Addition',
+        heading: '🚀 Addition',
+        dojoLabel: '🌌 Addition Mix'
+    },
+    multiplication: {
+        name: 'Multiplication',
+        heading: '⚡ Multiplication',
+        dojoLabel: '🌌 Multiplication Mix'
+    }
+};
+
+let activeTrack = null; // 'addition' | 'multiplication' | null
+let activeView = 'homeView';
 let session = null; // { mode, track, stage, questions, index, correct, missed, input, assist, flipped, movedCount, answered }
+let nextUpStage = null;
+let resultsNextStage = null;
 
 const el = id => document.getElementById(id);
 
@@ -59,9 +76,15 @@ function initStarfield() {
 }
 
 function showView(viewId) {
-    ['homeView', 'practiceView', 'resultsView'].forEach(id => {
+    activeView = viewId;
+    ['homeView', 'trackView', 'practiceView', 'resultsView'].forEach(id => {
         el(id).hidden = id !== viewId;
     });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function countMasteredInTrack(progress, trackName) {
+    return ALL_TRACKS[trackName].filter(s => progress.masteredStages.includes(s.id)).length;
 }
 
 function renderProfiles() {
@@ -70,7 +93,7 @@ function renderProfiles() {
 
     const guestOpt = document.createElement('option');
     guestOpt.value = 'guest';
-    guestOpt.textContent = 'Guest (Not Saved)';
+    guestOpt.textContent = 'Guest';
     select.appendChild(guestOpt);
 
     Object.values(store.profiles).forEach(p => {
@@ -86,22 +109,74 @@ function renderProfiles() {
     el('soundToggleBtn').textContent = progress.muted ? '🔇' : '🔊';
 }
 
-function renderTrack(trackName, containerId) {
+function renderHome() {
+    activeTrack = null;
+    const progress = getActiveProgress(store);
+    const totalStages = ALL_TRACKS.addition.length + ALL_TRACKS.multiplication.length;
+
+    const activeProfile = store.activeId !== 'guest' ? store.profiles[store.activeId] : null;
+    el('welcomeHeading').textContent = activeProfile
+        ? `Hi, ${activeProfile.name}! Choose Your Mission`
+        : 'Choose Your Mission';
+
+    el('statMastered').textContent = `${progress.masteredStages.length} / ${totalStages}`;
+    el('statSolved').textContent = progress.totalSolved;
+    el('statStreak').textContent = progress.streak;
+
+    const addTotal = ALL_TRACKS.addition.length;
+    const addDone = countMasteredInTrack(progress, 'addition');
+    el('homeAddProgress').textContent = `${addDone} / ${addTotal} Stars`;
+    el('homeAddBar').style.width = `${Math.round((addDone / addTotal) * 100)}%`;
+
+    const multTotal = ALL_TRACKS.multiplication.length;
+    const multDone = countMasteredInTrack(progress, 'multiplication');
+    el('homeMultProgress').textContent = `${multDone} / ${multTotal} Stars`;
+    el('homeMultBar').style.width = `${Math.round((multDone / multTotal) * 100)}%`;
+
+    renderProfiles();
+    showView('homeView');
+}
+
+function renderTrackView(trackName) {
+    activeTrack = trackName;
+    const meta = TRACK_META[trackName];
     const stages = ALL_TRACKS[trackName];
     const progress = getActiveProgress(store);
-    const container = el(containerId);
+    const masteredCount = countMasteredInTrack(progress, trackName);
+
+    renderProfiles();
+    el('trackTitle').textContent = meta.heading;
+    el('trackProgressText').textContent = `${masteredCount} / ${stages.length} Stars`;
+    el('trackDojoBtn').textContent = meta.dojoLabel;
+
+    // Highlight the next unlocked unmastered level
+    nextUpStage = stages.find(
+        s => progress.unlockedStages.includes(s.id) && !progress.masteredStages.includes(s.id)
+    ) || null;
+
+    if (nextUpStage) {
+        el('nextUpBanner').hidden = false;
+        el('nextUpTitle').textContent = `Level ${nextUpStage.level}: ${nextUpStage.title}`;
+        el('nextUpTrick').textContent = nextUpStage.trickName;
+        el('nextUpPlayBtn').textContent = `Play Level ${nextUpStage.level} ▶`;
+    } else {
+        el('nextUpBanner').hidden = true;
+    }
+
+    const container = el('trackGrid');
     container.innerHTML = '';
 
     stages.forEach(stage => {
         const mastered = progress.masteredStages.includes(stage.id);
         const unlocked = progress.unlockedStages.includes(stage.id);
+        const isCurrent = nextUpStage && nextUpStage.id === stage.id;
 
         const card = document.createElement('div');
-        card.className = `stage-card${mastered ? ' mastered' : ''}${!unlocked ? ' locked' : ''}`;
+        card.className = `stage-card${mastered ? ' mastered' : ''}${isCurrent ? ' current' : ''}${!unlocked ? ' locked' : ''}`;
         card.innerHTML = `
       <div class="stage-top">
         <span>Level ${stage.level}</span>
-        <span>${mastered ? '★ Mastered' : unlocked ? '✦ Open' : '🔒 Locked'}</span>
+        <span class="stage-status">${mastered ? '★ Mastered' : unlocked ? '✦ Open' : '🔒 Locked'}</span>
       </div>
       <h3 class="stage-title">${stage.title}</h3>
       <p class="stage-trick">${stage.trickName}</p>
@@ -111,38 +186,30 @@ function renderTrack(trackName, containerId) {
         const actions = card.querySelector('.stage-actions');
         if (unlocked) {
             const btn = document.createElement('button');
-            btn.className = 'btn btn-primary btn-sm';
-            btn.textContent = mastered ? 'Practice Again' : 'Start';
+            btn.className = mastered ? 'btn btn-secondary' : 'btn btn-primary';
+            btn.textContent = mastered ? 'Play Again' : 'Play';
             btn.addEventListener('click', () => startSession('level', trackName, stage));
             actions.appendChild(btn);
         } else {
             const warpBtn = document.createElement('button');
-            warpBtn.className = 'btn btn-secondary btn-sm';
-            warpBtn.textContent = `Warp to Lvl ${stage.level}`;
+            warpBtn.className = 'btn btn-ghost';
+            warpBtn.textContent = `Jump Ahead`;
             warpBtn.addEventListener('click', () => startSession('jump', trackName, stage));
             actions.appendChild(warpBtn);
         }
 
         container.appendChild(card);
     });
-}
 
-function renderHome() {
-    const progress = getActiveProgress(store);
-    const totalStages = ALL_TRACKS.addition.length + ALL_TRACKS.multiplication.length;
-    el('statMastered').textContent = `${progress.masteredStages.length} / ${totalStages}`;
-    el('statSolved').textContent = progress.totalSolved;
-    el('statStreak').textContent = progress.streak;
-    renderProfiles();
-    renderTrack('addition', 'additionGrid');
-    renderTrack('multiplication', 'multiplicationGrid');
-    showView('homeView');
+    showView('trackView');
 }
 
 function startSession(mode, track, stage = null) {
+    activeTrack = track;
     const progress = getActiveProgress(store);
     const count = Number(progress.questionCount) || 15;
     const stagesInTrack = ALL_TRACKS[track];
+    const meta = TRACK_META[track];
 
     let questions = [];
     let title = '';
@@ -150,15 +217,15 @@ function startSession(mode, track, stage = null) {
 
     if (mode === 'level') {
         questions = buildLevelQuiz(stage, count);
-        title = `Lvl ${stage.level}: ${stage.title}`;
-        badge = 'Constellation Run';
+        title = `Level ${stage.level}: ${stage.title}`;
+        badge = 'Practice';
     } else if (mode === 'jump') {
         questions = buildJumpTest(stagesInTrack, stage.id, count);
-        title = `Warp to Lvl ${stage.level}: ${stage.title}`;
-        badge = 'Jump-Ahead Test (80%)';
+        title = `Jump to Level ${stage.level}`;
+        badge = 'Jump Test (80%)';
     } else {
         questions = buildDojoQuiz(stagesInTrack, progress.stickyFacts, count);
-        title = track === 'addition' ? 'Addition Dojo' : 'Multiplication Dojo';
+        title = `${meta.name} Mix`;
         badge = 'Mixed Review';
     }
 
@@ -177,6 +244,7 @@ function startSession(mode, track, stage = null) {
         answered: false
     };
 
+    el('backToTrackBtn').textContent = `← ${meta.name}`;
     el('practiceTitle').textContent = title;
     el('practiceModeBadge').textContent = badge;
     el('practiceAssistToggle').hidden = mode === 'jump';
@@ -248,7 +316,7 @@ function renderVisual(q) {
 
         const grid = document.createElement('div');
         grid.className = 'array-grid';
-        grid.style.gridTemplateColumns = `repeat(${cols}, 14px)`;
+        grid.style.gridTemplateColumns = `repeat(${cols}, 15px)`;
 
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
@@ -343,32 +411,47 @@ function finishSession() {
     const progress = getActiveProgress(store);
     const result = evaluateQuiz(session.correct, session.questions.length);
     const stages = ALL_TRACKS[session.track];
+    const meta = TRACK_META[session.track];
 
+    resultsNextStage = null;
+    el('resultsBackBtn').textContent = `← ${meta.name}`;
     el('progressBarFill').style.width = '100%';
     el('resultsSummary').textContent = `Score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%).`;
 
     if (session.mode === 'dojo') {
         el('resultsIcon').textContent = '🌌';
-        el('resultsTitle').textContent = 'Dojo Session Complete!';
-        el('resultsDetail').textContent = 'Sticky facts are prioritized automatically in your next Dojo run.';
+        el('resultsTitle').textContent = 'Mix Practice Complete!';
+        el('resultsDetail').textContent = 'Tricky facts will show up more often next time to help you master them.';
         if (result.passed) playLevelUp(progress.muted);
     } else if (result.passed) {
         el('resultsIcon').textContent = '🌟';
         if (session.mode === 'jump') {
             unlockThroughStage(progress, stages, session.stage.id, false);
-            el('resultsTitle').textContent = `Warped to Level ${session.stage.level}!`;
-            el('resultsDetail').textContent = `${session.stage.title} is now unlocked and earlier constellations are lit.`;
+            el('resultsTitle').textContent = `Jumped to Level ${session.stage.level}!`;
+            el('resultsDetail').textContent = `${session.stage.title} is now unlocked and earlier stars are lit.`;
+            resultsNextStage = session.stage;
         } else {
             unlockThroughStage(progress, stages, session.stage.id, true);
-            el('resultsTitle').textContent = 'Constellation Lit!';
+            el('resultsTitle').textContent = 'Star Lit!';
             el('resultsDetail').textContent = `You mastered ${session.stage.title}!`;
+            const idx = stages.findIndex(s => s.id === session.stage.id);
+            if (idx !== -1 && stages[idx + 1]) {
+                resultsNextStage = stages[idx + 1];
+            }
         }
         saveStore(store);
         playLevelUp(progress.muted);
     } else {
         el('resultsIcon').textContent = '🛸';
         el('resultsTitle').textContent = 'Almost There!';
-        el('resultsDetail').textContent = 'Review the sticky facts below and give it another launch.';
+        el('resultsDetail').textContent = 'Take a peek at the tricky ones below and try again.';
+    }
+
+    if (resultsNextStage) {
+        el('nextLevelBtn').hidden = false;
+        el('nextLevelBtn').textContent = `Play Level ${resultsNextStage.level} →`;
+    } else {
+        el('nextLevelBtn').hidden = true;
     }
 
     if (session.missed.length > 0) {
@@ -395,13 +478,49 @@ function handleKeyInput(key) {
     el('answerBox').textContent = session.input;
 }
 
+function refreshCurrentLandingView() {
+    if (activeView === 'trackView' && activeTrack) {
+        renderTrackView(activeTrack);
+    } else {
+        renderHome();
+    }
+}
+
 /* Events */
 el('brandHome').addEventListener('click', renderHome);
-el('backHomeBtn').addEventListener('click', renderHome);
-el('resultsHomeBtn').addEventListener('click', renderHome);
+el('brandHome').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        renderHome();
+    }
+});
+
+el('openAdditionBtn').addEventListener('click', () => renderTrackView('addition'));
+el('openMultiplicationBtn').addEventListener('click', () => renderTrackView('multiplication'));
+
+el('trackBackHomeBtn').addEventListener('click', renderHome);
+el('trackDojoBtn').addEventListener('click', () => {
+    if (activeTrack) startSession('dojo', activeTrack);
+});
+el('nextUpPlayBtn').addEventListener('click', () => {
+    if (activeTrack && nextUpStage) startSession('level', activeTrack, nextUpStage);
+});
+
+el('backToTrackBtn').addEventListener('click', () => {
+    if (activeTrack) renderTrackView(activeTrack);
+    else renderHome();
+});
+el('resultsBackBtn').addEventListener('click', () => {
+    if (activeTrack) renderTrackView(activeTrack);
+    else renderHome();
+});
 el('retryBtn').addEventListener('click', () => startSession(session.mode, session.track, session.stage));
-el('dojoAddBtn').addEventListener('click', () => startSession('dojo', 'addition'));
-el('dojoMultBtn').addEventListener('click', () => startSession('dojo', 'multiplication'));
+el('nextLevelBtn').addEventListener('click', () => {
+    if (session && resultsNextStage) {
+        startSession('level', session.track, resultsNextStage);
+    }
+});
+
 el('submitAnswerBtn').addEventListener('click', submitAnswer);
 
 el('keypad').addEventListener('click', e => {
@@ -410,6 +529,16 @@ el('keypad').addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        if (!el('profileModal').hidden) {
+            el('profileModal').hidden = true;
+            return;
+        }
+        if (!el('settingsModal').hidden) {
+            el('settingsModal').hidden = true;
+            return;
+        }
+    }
     if (el('practiceView').hidden) return;
     if (e.key === 'Enter') {
         e.preventDefault();
@@ -435,7 +564,7 @@ document.querySelectorAll('#practiceAssistToggle .chip').forEach(btn => {
 el('profileSelect').addEventListener('change', e => {
     store.activeId = e.target.value;
     saveStore(store);
-    renderHome();
+    refreshCurrentLandingView();
 });
 
 el('soundToggleBtn').addEventListener('click', () => {
@@ -446,6 +575,7 @@ el('soundToggleBtn').addEventListener('click', () => {
 });
 
 el('newProfileBtn').addEventListener('click', () => {
+    el('settingsModal').hidden = true;
     el('profileNameInput').value = '';
     el('profileModal').hidden = false;
     el('profileNameInput').focus();
@@ -455,12 +585,16 @@ el('newProfileBtn').addEventListener('click', () => {
     el(id).addEventListener('click', () => { el('profileModal').hidden = true; });
 });
 
+el('profileModal').addEventListener('click', e => {
+    if (e.target === el('profileModal')) el('profileModal').hidden = true;
+});
+
 el('newProfileForm').addEventListener('submit', e => {
     e.preventDefault();
     const created = createProfile(store, el('profileNameInput').value);
     if (created) {
         el('profileModal').hidden = true;
-        renderHome();
+        refreshCurrentLandingView();
     }
 });
 
@@ -476,6 +610,9 @@ el('settingsBtn').addEventListener('click', () => {
 });
 
 el('closeSettingsBtn').addEventListener('click', () => { el('settingsModal').hidden = true; });
+el('settingsModal').addEventListener('click', e => {
+    if (e.target === el('settingsModal')) el('settingsModal').hidden = true;
+});
 
 el('questionCountSelect').addEventListener('change', e => {
     const progress = getActiveProgress(store);
@@ -487,7 +624,7 @@ el('resetProgressBtn').addEventListener('click', () => {
     if (confirm('Reset progress for the current pilot?')) {
         resetActiveProgress(store);
         el('settingsModal').hidden = true;
-        renderHome();
+        refreshCurrentLandingView();
     }
 });
 
@@ -495,7 +632,7 @@ el('deleteProfileBtn').addEventListener('click', () => {
     if (store.activeId !== 'guest' && confirm('Delete this pilot profile permanently?')) {
         deleteProfile(store, store.activeId);
         el('settingsModal').hidden = true;
-        renderHome();
+        refreshCurrentLandingView();
     }
 });
 

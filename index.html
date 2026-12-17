@@ -24,6 +24,7 @@
                 id="brandHome"
                 role="button"
                 tabindex="0"
+                aria-label="Go to main screen"
             >
                 <span class="brand-icon">✦</span>
                 <div>
@@ -37,94 +38,173 @@
                     class="profile-picker"
                     aria-label="Profile selector"
                 >
-                    <span class="label-small">Pilot:</span>
+                    <span class="label-small">Pilot</span>
                     <select id="profileSelect"></select>
                 </label>
                 <button
-                    id="newProfileBtn"
-                    class="btn btn-ghost btn-sm"
-                    title="Create a new profile"
-                >+ Pilot</button>
-                <button
                     id="soundToggleBtn"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost btn-icon"
                     title="Toggle sound"
+                    aria-label="Toggle sound"
                 >🔊</button>
                 <button
                     id="settingsBtn"
-                    class="btn btn-ghost btn-sm"
-                    title="Settings"
+                    class="btn btn-ghost btn-icon"
+                    title="Settings & Pilots"
+                    aria-label="Settings and pilots"
                 >⚙️</button>
             </div>
         </header>
 
+        <!-- Main Screen: Choose Addition or Multiplication -->
         <main
             id="homeView"
-            class="view"
+            class="view home-view"
         >
-            <section class="hero-stats">
-                <div class="stat-pill">
-                    <span class="stat-label">Stars Mastered</span>
+            <section class="welcome-banner">
+                <h2
+                    id="welcomeHeading"
+                    class="welcome-heading"
+                >Choose Your Mission</h2>
+                <div class="welcome-stats">
+                    <span class="mini-stat">
+                        <span class="mini-stat-icon">★</span>
+                        <strong id="statMastered">0 / 18</strong>
+                        <span>Stars</span>
+                    </span>
+                    <span class="mini-stat">
+                        <span class="mini-stat-icon">🔥</span>
+                        <strong id="statStreak">0</strong>
+                        <span>Streak</span>
+                    </span>
+                    <span class="mini-stat">
+                        <span class="mini-stat-icon">✦</span>
+                        <strong id="statSolved">0</strong>
+                        <span>Solved</span>
+                    </span>
                     <span
-                        class="stat-value"
-                        id="statMastered"
-                    >0 / 17</span>
+                        class="mini-stat mini-stat-guest"
+                        id="guestBadge"
+                        hidden
+                    >Guest · Unsaved</span>
                 </div>
-                <div class="stat-pill">
-                    <span class="stat-label">Total Solved</span>
-                    <span
-                        class="stat-value"
-                        id="statSolved"
-                    >0</span>
-                </div>
-                <div class="stat-pill">
-                    <span class="stat-label">Current Streak</span>
-                    <span
-                        class="stat-value"
-                        id="statStreak"
-                    >0</span>
-                </div>
-                <div
-                    class="stat-pill"
-                    id="guestBadge"
-                    hidden
+            </section>
+
+            <section
+                class="mission-grid"
+                aria-label="Choose math track"
+            >
+                <button
+                    type="button"
+                    class="mission-card mission-addition"
+                    id="openAdditionBtn"
                 >
-                    <span class="stat-label">Mode</span>
-                    <span class="stat-value guest-tag">Guest (Unsaved)</span>
-                </div>
-            </section>
+                    <div class="mission-top">
+                        <span
+                            class="mission-symbol"
+                            aria-hidden="true"
+                        >+</span>
+                        <span
+                            class="mission-progress-pill"
+                            id="homeAddProgress"
+                        >0 / 9 Stars</span>
+                    </div>
+                    <h3 class="mission-title">Addition</h3>
+                    <p class="mission-desc">Add numbers from 0 to 10 using clever star tricks.</p>
+                    <div class="mission-bar-wrap">
+                        <div
+                            class="mission-bar-fill"
+                            id="homeAddBar"
+                        ></div>
+                    </div>
+                    <span class="mission-cta">Play Addition →</span>
+                </button>
 
-            <section class="track-header">
-                <div>
-                    <h2>🚀 Launchpad Track — Addition</h2>
-                    <p class="muted">Build speed with make-10 bridges, doubles, and near-doubles.</p>
-                </div>
                 <button
-                    class="btn btn-secondary"
-                    id="dojoAddBtn"
-                >🌌 Addition Dojo</button>
+                    type="button"
+                    class="mission-card mission-multiplication"
+                    id="openMultiplicationBtn"
+                >
+                    <div class="mission-top">
+                        <span
+                            class="mission-symbol"
+                            aria-hidden="true"
+                        >×</span>
+                        <span
+                            class="mission-progress-pill"
+                            id="homeMultProgress"
+                        >0 / 9 Stars</span>
+                    </div>
+                    <h3 class="mission-title">Multiplication</h3>
+                    <p class="mission-desc">Explore times tables up to 12 with visual patterns.</p>
+                    <div class="mission-bar-wrap">
+                        <div
+                            class="mission-bar-fill"
+                            id="homeMultBar"
+                        ></div>
+                    </div>
+                    <span class="mission-cta">Play Multiplication →</span>
+                </button>
             </section>
-            <div
-                id="additionGrid"
-                class="constellation-grid"
-            ></div>
-
-            <section class="track-header">
-                <div>
-                    <h2>⚡ Hyperdrive Track — Multiplication</h2>
-                    <p class="muted">Unlock patterns like double-double, times-10 minus one, and commutative flips.</p>
-                </div>
-                <button
-                    class="btn btn-secondary"
-                    id="dojoMultBtn"
-                >🌌 Multiplication Dojo</button>
-            </section>
-            <div
-                id="multiplicationGrid"
-                class="constellation-grid"
-            ></div>
         </main>
 
+        <!-- Track Screen: Single Track Level Map -->
+        <main
+            id="trackView"
+            class="view track-view"
+            hidden
+        >
+            <div class="track-topbar">
+                <button
+                    id="trackBackHomeBtn"
+                    class="btn btn-ghost btn-nav"
+                >← Home</button>
+                <div class="track-heading-group">
+                    <h2
+                        id="trackTitle"
+                        class="track-title"
+                    >Addition</h2>
+                    <span
+                        id="trackProgressText"
+                        class="track-progress-pill"
+                    >0 / 9 Stars</span>
+                </div>
+                <button
+                    id="trackDojoBtn"
+                    class="btn btn-secondary"
+                >🌌 Mix Practice</button>
+            </div>
+
+            <section
+                id="nextUpBanner"
+                class="next-up-card"
+                hidden
+            >
+                <div class="next-up-info">
+                    <span class="next-up-eyebrow">Up Next</span>
+                    <h3
+                        id="nextUpTitle"
+                        class="next-up-title"
+                    >Level 1: Spark Neighbor (+0, +1)</h3>
+                    <p
+                        id="nextUpTrick"
+                        class="next-up-trick"
+                    >Same or next number</p>
+                </div>
+                <button
+                    id="nextUpPlayBtn"
+                    class="btn btn-primary btn-lg next-up-btn"
+                >Play Level 1 ▶</button>
+            </section>
+
+            <section
+                id="trackGrid"
+                class="constellation-grid"
+                aria-label="Levels"
+            ></section>
+        </main>
+
+        <!-- Practice Screen -->
         <main
             id="practiceView"
             class="view"
@@ -132,9 +212,9 @@
         >
             <div class="practice-topbar">
                 <button
-                    id="backHomeBtn"
-                    class="btn btn-ghost"
-                >← Map</button>
+                    id="backToTrackBtn"
+                    class="btn btn-ghost btn-nav"
+                >← Levels</button>
                 <div class="practice-meta">
                     <span
                         id="practiceTitle"
@@ -166,15 +246,15 @@
                     <button
                         class="chip active"
                         data-assist="guided"
-                    >Guided Trick</button>
+                    >Visual + Trick</button>
                     <button
                         class="chip"
                         data-assist="hint"
-                    >Hint Only</button>
+                    >Trick Only</button>
                     <button
                         class="chip"
                         data-assist="pure"
-                    >Pure Fluency</button>
+                    >No Hints</button>
                 </div>
 
                 <div
@@ -263,6 +343,7 @@
             </section>
         </main>
 
+        <!-- Results Screen -->
         <main
             id="resultsView"
             class="view"
@@ -287,7 +368,7 @@
                     class="missed-section"
                     hidden
                 >
-                    <h3>Sticky Facts to Review</h3>
+                    <h3>Tricky Ones to Remember</h3>
                     <ul
                         id="missedList"
                         class="missed-list"
@@ -295,13 +376,18 @@
                 </div>
                 <div class="results-actions">
                     <button
+                        id="resultsBackBtn"
+                        class="btn btn-ghost btn-lg"
+                    >← Levels</button>
+                    <button
                         id="retryBtn"
-                        class="btn btn-secondary"
+                        class="btn btn-secondary btn-lg"
                     >Try Again</button>
                     <button
-                        id="resultsHomeBtn"
-                        class="btn btn-primary"
-                    >Back to Star Map</button>
+                        id="nextLevelBtn"
+                        class="btn btn-primary btn-lg"
+                        hidden
+                    >Next Level →</button>
                 </div>
             </section>
         </main>
@@ -315,40 +401,48 @@
     >
         <div class="modal-card">
             <div class="modal-header">
-                <h3>Lab Settings</h3>
+                <h3>Settings &amp; Pilots</h3>
                 <button
                     id="closeSettingsBtn"
                     class="btn btn-ghost btn-sm"
+                    aria-label="Close settings"
                 >✕</button>
             </div>
             <div class="modal-body">
                 <div class="setting-row">
-                    <label for="questionCountSelect">Questions per level / Warp Test</label>
+                    <span>Active Pilot</span>
+                    <strong id="settingsProfileName">Guest (Not Saved)</strong>
+                </div>
+
+                <button
+                    id="newProfileBtn"
+                    class="btn btn-secondary"
+                >+ Create New Pilot Profile</button>
+
+                <hr class="modal-divider" />
+
+                <div class="setting-row">
+                    <label for="questionCountSelect">Questions per round</label>
                     <select id="questionCountSelect">
-                        <option value="10">10 questions (8/10 to pass)</option>
+                        <option value="10">10 questions (8 to pass)</option>
                         <option
                             value="15"
                             selected
-                        >15 questions (12/15 to pass)</option>
-                        <option value="20">20 questions (16/20 to pass)</option>
+                        >15 questions (12 to pass)</option>
+                        <option value="20">20 questions (16 to pass)</option>
                     </select>
-                </div>
-
-                <div class="setting-row">
-                    <span>Active Profile</span>
-                    <strong id="settingsProfileName">Guest (Not Saved)</strong>
                 </div>
 
                 <div class="setting-actions">
                     <button
                         id="resetProgressBtn"
                         class="btn btn-danger"
-                    >Reset Current Progress</button>
+                    >Reset Progress</button>
                     <button
                         id="deleteProfileBtn"
                         class="btn btn-danger-outline"
                         hidden
-                    >Delete This Profile</button>
+                    >Delete Pilot</button>
                 </div>
             </div>
         </div>
@@ -366,6 +460,7 @@
                 <button
                     id="closeProfileBtn"
                     class="btn btn-ghost btn-sm"
+                    aria-label="Close create profile"
                 >✕</button>
             </div>
             <form
