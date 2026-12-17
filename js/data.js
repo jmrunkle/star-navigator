@@ -19,8 +19,14 @@ export const ADDITION_STAGES = [
     title: 'Spark Neighbor (+0, +1)',
     trickName: 'Same or next number',
     facts: [
-      ...makeFacts('+', range(0, 10).map(n => [n, 0]), a => `Adding 0 leaves ${a} the same`),
-      ...makeFacts('+', range(0, 10).map(n => [n, 1]), a => `One step after ${a}`)
+      ...makeFacts('+', range(0, 10).flatMap(n => n === 0 ? [[0, 0]] : [[n, 0], [0, n]]), (a, b) => {
+        const other = a === 0 ? b : a;
+        return `Adding 0 leaves ${other} the same`;
+      }),
+      ...makeFacts('+', range(1, 10).flatMap(n => n === 1 ? [[1, 1]] : [[n, 1], [1, n]]), (a, b) => {
+        const other = a === 1 ? b : a;
+        return `One step after ${other}`;
+      })
     ]
   },
   {
@@ -29,7 +35,10 @@ export const ADDITION_STAGES = [
     level: 2,
     title: 'Skip Hop (+2)',
     trickName: 'Jump by 2s',
-    facts: makeFacts('+', range(0, 10).map(n => [n, 2]), a => `Hop 2 past ${a}`)
+    facts: makeFacts('+', range(0, 10).flatMap(n => n === 2 ? [[2, 2]] : [[n, 2], [2, n]]), (a, b) => {
+      const other = a === 2 ? b : a;
+      return `Hop 2 past ${other}`;
+    })
   },
   {
     id: 'add-doubles',
@@ -87,13 +96,32 @@ export const ADDITION_STAGES = [
     title: 'Supernova Bridge (+8 & +7)',
     trickName: 'Fill to 10, then add leftovers',
     facts: makeFacts('+', [
-      [8, 3], [8, 4], [8, 5], [8, 6], [8, 7],
-      [7, 4], [7, 5], [7, 6], [6, 5], [5, 7], [4, 8], [5, 8], [6, 8]
+      [8, 3], [3, 8], [8, 4], [4, 8], [8, 5], [5, 8], [8, 6], [6, 8], [8, 7],
+      [7, 4], [4, 7], [7, 5], [5, 7], [7, 6], [6, 5]
     ], (a, b) => {
       const big = Math.max(a, b);
       const small = Math.min(a, b);
       const need = 10 - big;
       return `Move ${need} to ${big} → 10 + ${small - need}`;
+    })
+  },
+  {
+    id: 'add-3-4-5-6',
+    track: 'addition',
+    level: 9,
+    title: 'Mid-Belt Mix (+3, +4, +5, +6)',
+    trickName: 'Count on or use doubles + 2',
+    facts: makeFacts('+', [
+      [3, 5], [5, 3], [3, 6], [6, 3], [3, 7], [7, 3], [3, 8], [8, 3],
+      [4, 5], [5, 4], [4, 6], [6, 4], [4, 7], [7, 4], [4, 8], [8, 4],
+      [5, 7], [7, 5], [6, 8], [8, 6]
+    ], (a, b) => {
+      const small = Math.min(a, b);
+      const big = Math.max(a, b);
+      if (big - small === 2) {
+        return `(${small} + ${small}) + 2 = ${small * 2} + 2`;
+      }
+      return `Start at ${big}, count on ${small}`;
     })
   }
 ];
