@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    />
+    <title>Star Navigator — Constellation Lab</title>
+    <link
+        rel="stylesheet"
+        href="css/styles.css"
+    />
+</head>
+
+<body>
+    <canvas id="starfield"></canvas>
+
+    <div class="app-shell">
+        <header class="topbar">
+            <div
+                class="brand"
+                id="brandHome"
+                role="button"
+                tabindex="0"
+            >
+                <span class="brand-icon">✦</span>
+                <div>
+                    <h1>Star Navigator</h1>
+                    <p class="subtitle">Constellation Lab</p>
+                </div>
+            </div>
+
+            <div class="topbar-controls">
+                <label
+                    class="profile-picker"
+                    aria-label="Profile selector"
+                >
+                    <span class="label-small">Pilot:</span>
+                    <select id="profileSelect"></select>
+                </label>
+                <button
+                    id="newProfileBtn"
+                    class="btn btn-ghost btn-sm"
+                    title="Create a new profile"
+                >+ Pilot</button>
+                <button
+                    id="soundToggleBtn"
+                    class="btn btn-ghost btn-sm"
+                    title="Toggle sound"
+                >🔊</button>
+                <button
+                    id="settingsBtn"
+                    class="btn btn-ghost btn-sm"
+                    title="Settings"
+                >⚙️</button>
+            </div>
+        </header>
+
+        <main
+            id="homeView"
+            class="view"
+        >
+            <section class="hero-stats">
+                <div class="stat-pill">
+                    <span class="stat-label">Stars Mastered</span>
+                    <span
+                        class="stat-value"
+                        id="statMastered"
+                    >0 / 17</span>
+                </div>
+                <div class="stat-pill">
+                    <span class="stat-label">Total Solved</span>
+                    <span
+                        class="stat-value"
+                        id="statSolved"
+                    >0</span>
+                </div>
+                <div class="stat-pill">
+                    <span class="stat-label">Current Streak</span>
+                    <span
+                        class="stat-value"
+                        id="statStreak"
+                    >0</span>
+                </div>
+                <div
+                    class="stat-pill"
+                    id="guestBadge"
+                    hidden
+                >
+                    <span class="stat-label">Mode</span>
+                    <span class="stat-value guest-tag">Guest (Unsaved)</span>
+                </div>
+            </section>
+
+            <section class="track-header">
+                <div>
+                    <h2>🚀 Launchpad Track — Addition</h2>
+                    <p class="muted">Build speed with make-10 bridges, doubles, and near-doubles.</p>
+                </div>
+                <button
+                    class="btn btn-secondary"
+                    id="dojoAddBtn"
+                >🌌 Addition Dojo</button>
+            </section>
+            <div
+                id="additionGrid"
+                class="constellation-grid"
+            ></div>
+
+            <section class="track-header">
+                <div>
+                    <h2>⚡ Hyperdrive Track — Multiplication</h2>
+                    <p class="muted">Unlock patterns like double-double, times-10 minus one, and commutative flips.</p>
+                </div>
+                <button
+                    class="btn btn-secondary"
+                    id="dojoMultBtn"
+                >🌌 Multiplication Dojo</button>
+            </section>
+            <div
+                id="multiplicationGrid"
+                class="constellation-grid"
+            ></div>
+        </main>
+
+        <main
+            id="practiceView"
+            class="view"
+            hidden
+        >
+            <div class="practice-topbar">
+                <button
+                    id="backHomeBtn"
+                    class="btn btn-ghost"
+                >← Map</button>
+                <div class="practice-meta">
+                    <span
+                        id="practiceTitle"
+                        class="practice-title"
+                    >Constellation</span>
+                    <span
+                        id="practiceModeBadge"
+                        class="badge"
+                    >Practice</span>
+                </div>
+                <div
+                    class="progress-text"
+                    id="progressText"
+                >1 / 15</div>
+            </div>
+
+            <div class="progress-bar-wrap">
+                <div
+                    id="progressBarFill"
+                    class="progress-bar-fill"
+                ></div>
+            </div>
+
+            <section class="question-card">
+                <div
+                    class="mode-switcher"
+                    id="practiceAssistToggle"
+                >
+                    <button
+                        class="chip active"
+                        data-assist="guided"
+                    >Guided Trick</button>
+                    <button
+                        class="chip"
+                        data-assist="hint"
+                    >Hint Only</button>
+                    <button
+                        class="chip"
+                        data-assist="pure"
+                    >Pure Fluency</button>
+                </div>
+
+                <div
+                    id="equationDisplay"
+                    class="equation"
+                >8 + 5 = ?</div>
+                <div
+                    id="hintDisplay"
+                    class="hint-banner"
+                ></div>
+                <div
+                    id="visualStage"
+                    class="visual-stage"
+                ></div>
+
+                <div class="answer-row">
+                    <div
+                        id="answerBox"
+                        class="answer-box"
+                        aria-live="polite"
+                    ></div>
+                    <div
+                        id="feedbackMsg"
+                        class="feedback-msg"
+                    ></div>
+                </div>
+
+                <div
+                    class="keypad"
+                    id="keypad"
+                >
+                    <button
+                        class="key"
+                        data-key="1"
+                    >1</button>
+                    <button
+                        class="key"
+                        data-key="2"
+                    >2</button>
+                    <button
+                        class="key"
+                        data-key="3"
+                    >3</button>
+                    <button
+                        class="key"
+                        data-key="4"
+                    >4</button>
+                    <button
+                        class="key"
+                        data-key="5"
+                    >5</button>
+                    <button
+                        class="key"
+                        data-key="6"
+                    >6</button>
+                    <button
+                        class="key"
+                        data-key="7"
+                    >7</button>
+                    <button
+                        class="key"
+                        data-key="8"
+                    >8</button>
+                    <button
+                        class="key"
+                        data-key="9"
+                    >9</button>
+                    <button
+                        class="key key-fn"
+                        data-key="clear"
+                    >CLR</button>
+                    <button
+                        class="key"
+                        data-key="0"
+                    >0</button>
+                    <button
+                        class="key key-fn"
+                        data-key="back"
+                    >⌫</button>
+                </div>
+
+                <button
+                    id="submitAnswerBtn"
+                    class="btn btn-primary btn-lg submit-btn"
+                >Check Answer</button>
+            </section>
+        </main>
+
+        <main
+            id="resultsView"
+            class="view"
+            hidden
+        >
+            <section class="results-card">
+                <div
+                    id="resultsIcon"
+                    class="results-icon"
+                >🌟</div>
+                <h2 id="resultsTitle">Constellation Lit!</h2>
+                <p
+                    id="resultsSummary"
+                    class="muted"
+                >You scored 13 / 15 (87%).</p>
+                <div
+                    id="resultsDetail"
+                    class="results-detail"
+                ></div>
+                <div
+                    id="missedSection"
+                    class="missed-section"
+                    hidden
+                >
+                    <h3>Sticky Facts to Review</h3>
+                    <ul
+                        id="missedList"
+                        class="missed-list"
+                    ></ul>
+                </div>
+                <div class="results-actions">
+                    <button
+                        id="retryBtn"
+                        class="btn btn-secondary"
+                    >Try Again</button>
+                    <button
+                        id="resultsHomeBtn"
+                        class="btn btn-primary"
+                    >Back to Star Map</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Settings Modal -->
+    <div
+        id="settingsModal"
+        class="modal-backdrop"
+        hidden
+    >
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Lab Settings</h3>
+                <button
+                    id="closeSettingsBtn"
+                    class="btn btn-ghost btn-sm"
+                >✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="setting-row">
+                    <label for="questionCountSelect">Questions per level / Warp Test</label>
+                    <select id="questionCountSelect">
+                        <option value="10">10 questions (8/10 to pass)</option>
+                        <option
+                            value="15"
+                            selected
+                        >15 questions (12/15 to pass)</option>
+                        <option value="20">20 questions (16/20 to pass)</option>
+                    </select>
+                </div>
+
+                <div class="setting-row">
+                    <span>Active Profile</span>
+                    <strong id="settingsProfileName">Guest (Not Saved)</strong>
+                </div>
+
+                <div class="setting-actions">
+                    <button
+                        id="resetProgressBtn"
+                        class="btn btn-danger"
+                    >Reset Current Progress</button>
+                    <button
+                        id="deleteProfileBtn"
+                        class="btn btn-danger-outline"
+                        hidden
+                    >Delete This Profile</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- New Profile Modal -->
+    <div
+        id="profileModal"
+        class="modal-backdrop"
+        hidden
+    >
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Create Pilot Profile</h3>
+                <button
+                    id="closeProfileBtn"
+                    class="btn btn-ghost btn-sm"
+                >✕</button>
+            </div>
+            <form
+                id="newProfileForm"
+                class="modal-body"
+            >
+                <label for="profileNameInput">Pilot Name</label>
+                <input
+                    id="profileNameInput"
+                    type="text"
+                    maxlength="24"
+                    placeholder="e.g., Captain Nova"
+                    required
+                />
+                <p class="muted small">Profiles are stored locally in this browser only.</p>
+                <div class="setting-actions">
+                    <button
+                        type="button"
+                        id="cancelProfileBtn"
+                        class="btn btn-ghost"
+                    >Cancel</button>
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                    >Create Profile</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script
+        type="module"
+        src="js/app.js"
+    ></script>
+</body>
+
+</html>

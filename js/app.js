@@ -1,0 +1,503 @@
+import { ALL_TRACKS } from './data.js';
+import {
+    loadStore,
+    saveStore,
+    createProfile,
+    deleteProfile,
+    resetActiveProgress,
+    getActiveProgress
+} from './storage.js';
+import {
+    buildLevelQuiz,
+    buildJumpTest,
+    buildDojoQuiz,
+    evaluateQuiz,
+    unlockThroughStage
+} from './engine.js';
+import { playCorrect, playWrong, playLevelUp } from './audio.js';
+
+const store = loadStore();
+
+let session = null; // { mode, track, stage, questions, index, correct, missed, input, assist, flipped, movedCount, answered }
+
+const el = id => document.getElementById(id);
+
+/* Starfield Canvas */
+function initStarfield() {
+    const canvas = el('starfield');
+    const ctx = canvas.getContext('2d');
+    let stars = [];
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        stars = Array.from({ length: 90 }, () => ({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 1.5 + 0.4,
+            a: Math.random() * 0.8 + 0.2,
+            d: Math.random() * 0.01 + 0.004
+        }));
+    }
+
+    function tick() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const s of stars) {
+            s.a += s.d;
+            if (s.a > 1 || s.a < 0.2) s.d *= -1;
+            ctx.fillStyle = `rgba(220, 235, 255, ${s.a.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        requestAnimationFrame(tick);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    tick();
+}
+
+function showView(viewId) {
+    ['homeView', 'practiceView', 'resultsView'].forEach(id => {
+        el(id).hidden = id !== viewId;
+    });
+}
+
+function renderProfiles() {
+    const select = el('profileSelect');
+    select.innerHTML = '';
+
+    const guestOpt = document.createElement('option');
+    guestOpt.value = 'guest';
+    guestOpt.textContent = 'Guest (Not Saved)';
+    select.appendChild(guestOpt);
+
+    Object.values(store.profiles).forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        select.appendChild(opt);
+    });
+
+    select.value = store.activeId;
+    el('guestBadge').hidden = store.activeId !== 'guest';
+    const progress = getActiveProgress(store);
+    el('soundToggleBtn').textContent = progress.muted ? '🔇' : '🔊';
+}
+
+function renderTrack(trackName, containerId) {
+    const stages = ALL_TRACKS[trackName];
+    const progress = getActiveProgress(store);
+    const container = el(containerId);
+    container.innerHTML = '';
+
+    stages.forEach(stage => {
+        const mastered = progress.masteredStages.includes(stage.id);
+        const unlocked = progress.unlockedStages.includes(stage.id);
+
+        const card = document.createElement('div');
+        card.className = `stage-card${mastered ? ' mastered' : ''}${!unlocked ? ' locked' : ''}`;
+        card.innerHTML = `
+      <div class="stage-top">
+        <span>Level ${stage.level}</span>
+        <span>${mastered ? '★ Mastered' : unlocked ? '✦ Open' : '🔒 Locked'}</span>
+      </div>
+      <h3 class="stage-title">${stage.title}</h3>
+      <p class="stage-trick">${stage.trickName}</p>
+      <div class="stage-actions"></div>
+    `;
+
+        const actions = card.querySelector('.stage-actions');
+        if (unlocked) {
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-primary btn-sm';
+            btn.textContent = mastered ? 'Practice Again' : 'Start';
+            btn.addEventListener('click', () => startSession('level', trackName, stage));
+            actions.appendChild(btn);
+        } else {
+            const warpBtn = document.createElement('button');
+            warpBtn.className = 'btn btn-secondary btn-sm';
+            warpBtn.textContent = `Warp to Lvl ${stage.level}`;
+            warpBtn.addEventListener('click', () => startSession('jump', trackName, stage));
+            actions.appendChild(warpBtn);
+        }
+
+        container.appendChild(card);
+    });
+}
+
+function renderHome() {
+    const progress = getActiveProgress(store);
+    const totalStages = ALL_TRACKS.addition.length + ALL_TRACKS.multiplication.length;
+    el('statMastered').textContent = `${progress.masteredStages.length} / ${totalStages}`;
+    el('statSolved').textContent = progress.totalSolved;
+    el('statStreak').textContent = progress.streak;
+    renderProfiles();
+    renderTrack('addition', 'additionGrid');
+    renderTrack('multiplication', 'multiplicationGrid');
+    showView('homeView');
+}
+
+function startSession(mode, track, stage = null) {
+    const progress = getActiveProgress(store);
+    const count = Number(progress.questionCount) || 15;
+    const stagesInTrack = ALL_TRACKS[track];
+
+    let questions = [];
+    let title = '';
+    let badge = '';
+
+    if (mode === 'level') {
+        questions = buildLevelQuiz(stage, count);
+        title = `Lvl ${stage.level}: ${stage.title}`;
+        badge = 'Constellation Run';
+    } else if (mode === 'jump') {
+        questions = buildJumpTest(stagesInTrack, stage.id, count);
+        title = `Warp to Lvl ${stage.level}: ${stage.title}`;
+        badge = 'Jump-Ahead Test (80%)';
+    } else {
+        questions = buildDojoQuiz(stagesInTrack, progress.stickyFacts, count);
+        title = track === 'addition' ? 'Addition Dojo' : 'Multiplication Dojo';
+        badge = 'Mixed Review';
+    }
+
+    session = {
+        mode,
+        track,
+        stage,
+        questions,
+        index: 0,
+        correct: 0,
+        missed: [],
+        input: '',
+        assist: mode === 'jump' ? 'pure' : 'guided',
+        flipped: false,
+        movedCount: 0,
+        answered: false
+    };
+
+    el('practiceTitle').textContent = title;
+    el('practiceModeBadge').textContent = badge;
+    el('practiceAssistToggle').hidden = mode === 'jump';
+    updateAssistChips();
+    renderQuestion();
+    showView('practiceView');
+}
+
+function updateAssistChips() {
+    document.querySelectorAll('#practiceAssistToggle .chip').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.assist === session.assist);
+    });
+}
+
+function renderVisual(q) {
+    const stage = el('visualStage');
+    stage.innerHTML = '';
+    if (session.assist !== 'guided') return;
+
+    if (q.op === '+' && q.a <= 10 && q.b <= 10) {
+        const aCount = q.a;
+        const bCount = q.b;
+        const need = Math.max(0, 10 - aCount);
+        const move = Math.min(session.movedCount, bCount, need);
+
+        const wrap = document.createElement('div');
+        wrap.className = 'ten-frames';
+
+        const frame1 = document.createElement('div');
+        frame1.className = 'ten-frame';
+        for (let i = 0; i < 10; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'tf-cell';
+            if (i < aCount) cell.classList.add('tf-dot-a');
+            else if (i < aCount + move) cell.classList.add('tf-dot-b');
+            frame1.appendChild(cell);
+        }
+
+        const frame2 = document.createElement('div');
+        frame2.className = 'ten-frame';
+        for (let i = 0; i < 10; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'tf-cell';
+            if (i < bCount - move) {
+                cell.classList.add('tf-dot-b');
+                cell.title = 'Tap to move star into the first 10-frame';
+                cell.addEventListener('click', () => {
+                    if (session.movedCount < need && session.movedCount < bCount) {
+                        session.movedCount++;
+                        renderVisual(q);
+                    }
+                });
+            }
+            frame2.appendChild(cell);
+        }
+
+        wrap.appendChild(frame1);
+        wrap.appendChild(frame2);
+        stage.appendChild(wrap);
+        return;
+    }
+
+    if (q.op === '×' && q.a > 0 && q.b > 0 && q.a <= 12 && q.b <= 12) {
+        const rows = session.flipped ? q.b : q.a;
+        const cols = session.flipped ? q.a : q.b;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'array-wrap';
+
+        const grid = document.createElement('div');
+        grid.className = 'array-grid';
+        grid.style.gridTemplateColumns = `repeat(${cols}, 14px)`;
+
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const dot = document.createElement('div');
+                dot.className = 'array-dot';
+                if (rows >= 6 && r >= 5) dot.classList.add('split-b');
+                grid.appendChild(dot);
+            }
+        }
+
+        const flipBtn = document.createElement('button');
+        flipBtn.className = 'btn btn-ghost btn-sm';
+        flipBtn.textContent = `Flip: ${rows}×${cols} ↔ ${cols}×${rows}`;
+        flipBtn.addEventListener('click', () => {
+            session.flipped = !session.flipped;
+            renderVisual(q);
+        });
+
+        wrap.appendChild(grid);
+        wrap.appendChild(flipBtn);
+        stage.appendChild(wrap);
+    }
+}
+
+function renderQuestion() {
+    const q = session.questions[session.index];
+    const total = session.questions.length;
+    el('progressText').textContent = `${session.index + 1} / ${total}`;
+    el('progressBarFill').style.width = `${(session.index / total) * 100}%`;
+    el('equationDisplay').textContent = `${q.a} ${q.op} ${q.b} = ?`;
+    el('hintDisplay').textContent = session.assist === 'pure' ? '' : `Trick: ${q.hint}`;
+    el('answerBox').textContent = session.input;
+    el('answerBox').className = 'answer-box';
+    el('feedbackMsg').textContent = '';
+    el('submitAnswerBtn').textContent = 'Check Answer';
+    renderVisual(q);
+}
+
+function submitAnswer() {
+    if (!session) return;
+    if (session.answered) {
+        nextQuestion();
+        return;
+    }
+    if (session.input === '') return;
+
+    const progress = getActiveProgress(store);
+    const q = session.questions[session.index];
+    const val = Number(session.input);
+    const key = `${q.a}${q.op}${q.b}`;
+    session.answered = true;
+
+    if (val === q.ans) {
+        session.correct++;
+        progress.totalSolved++;
+        progress.streak++;
+        if (progress.stickyFacts[key]) {
+            progress.stickyFacts[key] = Math.max(0, progress.stickyFacts[key] - 1);
+        }
+        el('answerBox').classList.add('correct');
+        el('feedbackMsg').textContent = 'Spot on! ✦';
+        playCorrect(progress.muted);
+    } else {
+        progress.streak = 0;
+        progress.stickyFacts[key] = (progress.stickyFacts[key] || 0) + 1;
+        session.missed.push(q);
+        el('answerBox').classList.add('wrong');
+        el('feedbackMsg').textContent = `Not quite — ${q.a} ${q.op} ${q.b} = ${q.ans} (${q.hint})`;
+        playWrong(progress.muted);
+    }
+
+    saveStore(store);
+    el('submitAnswerBtn').textContent =
+        session.index + 1 < session.questions.length ? 'Next Question →' : 'See Results';
+}
+
+function nextQuestion() {
+    session.index++;
+    session.input = '';
+    session.flipped = false;
+    session.movedCount = 0;
+    session.answered = false;
+
+    if (session.index >= session.questions.length) {
+        finishSession();
+    } else {
+        renderQuestion();
+    }
+}
+
+function finishSession() {
+    const progress = getActiveProgress(store);
+    const result = evaluateQuiz(session.correct, session.questions.length);
+    const stages = ALL_TRACKS[session.track];
+
+    el('progressBarFill').style.width = '100%';
+    el('resultsSummary').textContent = `Score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%).`;
+
+    if (session.mode === 'dojo') {
+        el('resultsIcon').textContent = '🌌';
+        el('resultsTitle').textContent = 'Dojo Session Complete!';
+        el('resultsDetail').textContent = 'Sticky facts are prioritized automatically in your next Dojo run.';
+        if (result.passed) playLevelUp(progress.muted);
+    } else if (result.passed) {
+        el('resultsIcon').textContent = '🌟';
+        if (session.mode === 'jump') {
+            unlockThroughStage(progress, stages, session.stage.id, false);
+            el('resultsTitle').textContent = `Warped to Level ${session.stage.level}!`;
+            el('resultsDetail').textContent = `${session.stage.title} is now unlocked and earlier constellations are lit.`;
+        } else {
+            unlockThroughStage(progress, stages, session.stage.id, true);
+            el('resultsTitle').textContent = 'Constellation Lit!';
+            el('resultsDetail').textContent = `You mastered ${session.stage.title}!`;
+        }
+        saveStore(store);
+        playLevelUp(progress.muted);
+    } else {
+        el('resultsIcon').textContent = '🛸';
+        el('resultsTitle').textContent = 'Almost There!';
+        el('resultsDetail').textContent = 'Review the sticky facts below and give it another launch.';
+    }
+
+    if (session.missed.length > 0) {
+        el('missedSection').hidden = false;
+        el('missedList').innerHTML = '';
+        session.missed.forEach(m => {
+            const li = document.createElement('li');
+            li.textContent = `${m.a} ${m.op} ${m.b} = ${m.ans} — ${m.hint}`;
+            el('missedList').appendChild(li);
+        });
+    } else {
+        el('missedSection').hidden = true;
+    }
+
+    showView('resultsView');
+}
+
+function handleKeyInput(key) {
+    if (!session || el('practiceView').hidden) return;
+    if (session.answered) return;
+    if (key === 'clear') session.input = '';
+    else if (key === 'back') session.input = session.input.slice(0, -1);
+    else if (/^\d$/.test(key) && session.input.length < 4) session.input += key;
+    el('answerBox').textContent = session.input;
+}
+
+/* Events */
+el('brandHome').addEventListener('click', renderHome);
+el('backHomeBtn').addEventListener('click', renderHome);
+el('resultsHomeBtn').addEventListener('click', renderHome);
+el('retryBtn').addEventListener('click', () => startSession(session.mode, session.track, session.stage));
+el('dojoAddBtn').addEventListener('click', () => startSession('dojo', 'addition'));
+el('dojoMultBtn').addEventListener('click', () => startSession('dojo', 'multiplication'));
+el('submitAnswerBtn').addEventListener('click', submitAnswer);
+
+el('keypad').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-key]');
+    if (btn) handleKeyInput(btn.dataset.key);
+});
+
+document.addEventListener('keydown', e => {
+    if (el('practiceView').hidden) return;
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        submitAnswer();
+    } else if (e.key === 'Backspace') {
+        handleKeyInput('back');
+    } else if (e.key === 'Escape') {
+        handleKeyInput('clear');
+    } else if (/^\d$/.test(e.key)) {
+        handleKeyInput(e.key);
+    }
+});
+
+document.querySelectorAll('#practiceAssistToggle .chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+        if (!session) return;
+        session.assist = btn.dataset.assist;
+        updateAssistChips();
+        renderQuestion();
+    });
+});
+
+el('profileSelect').addEventListener('change', e => {
+    store.activeId = e.target.value;
+    saveStore(store);
+    renderHome();
+});
+
+el('soundToggleBtn').addEventListener('click', () => {
+    const progress = getActiveProgress(store);
+    progress.muted = !progress.muted;
+    saveStore(store);
+    renderProfiles();
+});
+
+el('newProfileBtn').addEventListener('click', () => {
+    el('profileNameInput').value = '';
+    el('profileModal').hidden = false;
+    el('profileNameInput').focus();
+});
+
+['closeProfileBtn', 'cancelProfileBtn'].forEach(id => {
+    el(id).addEventListener('click', () => { el('profileModal').hidden = true; });
+});
+
+el('newProfileForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const created = createProfile(store, el('profileNameInput').value);
+    if (created) {
+        el('profileModal').hidden = true;
+        renderHome();
+    }
+});
+
+el('settingsBtn').addEventListener('click', () => {
+    const progress = getActiveProgress(store);
+    el('questionCountSelect').value = String(progress.questionCount || 15);
+    const isGuest = store.activeId === 'guest';
+    el('settingsProfileName').textContent = isGuest
+        ? 'Guest (Not Saved)'
+        : store.profiles[store.activeId]?.name || 'Pilot';
+    el('deleteProfileBtn').hidden = isGuest;
+    el('settingsModal').hidden = false;
+});
+
+el('closeSettingsBtn').addEventListener('click', () => { el('settingsModal').hidden = true; });
+
+el('questionCountSelect').addEventListener('change', e => {
+    const progress = getActiveProgress(store);
+    progress.questionCount = Number(e.target.value);
+    saveStore(store);
+});
+
+el('resetProgressBtn').addEventListener('click', () => {
+    if (confirm('Reset progress for the current pilot?')) {
+        resetActiveProgress(store);
+        el('settingsModal').hidden = true;
+        renderHome();
+    }
+});
+
+el('deleteProfileBtn').addEventListener('click', () => {
+    if (store.activeId !== 'guest' && confirm('Delete this pilot profile permanently?')) {
+        deleteProfile(store, store.activeId);
+        el('settingsModal').hidden = true;
+        renderHome();
+    }
+});
+
+initStarfield();
+renderHome();
