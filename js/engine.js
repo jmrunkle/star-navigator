@@ -2,6 +2,19 @@ export const PASS_THRESHOLD = 0.80; // 80% passing score
 
 const shuffle = arr => [...arr].sort(() => Math.random() - 0.5);
 
+function dedupeFacts(facts) {
+  const seen = new Set();
+  const unique = [];
+  for (const f of facts) {
+    const key = `${f.a}_${f.op}_${f.b}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(f);
+    }
+  }
+  return unique;
+}
+
 function sampleQuestions(pool, count) {
   if (!pool.length) return [];
   const result = [];
@@ -24,6 +37,44 @@ function sampleQuestions(pool, count) {
 
 export function buildLevelQuiz(stage, count = 15) {
   return sampleQuestions(stage.facts, count);
+}
+
+export function buildFullStagePass(stage) {
+  return shuffle(dedupeFacts(stage.facts));
+}
+
+export function buildLevelRetakeQuiz(stage, stickyFacts = {}, count = 15) {
+  const unique = dedupeFacts(stage.facts);
+  if (!unique.length) return [];
+
+  const targetSize = Math.min(
+    count,
+    unique.length <= 6 ? unique.length : Math.max(6, Math.ceil(unique.length * 0.6))
+  );
+
+  const sticky = [];
+  const rest = [];
+  for (const f of unique) {
+    const weight = stickyFacts[`${f.a}${f.op}${f.b}`] || 0;
+    if (weight > 0) sticky.push({ fact: f, weight });
+    else rest.push(f);
+  }
+
+  const orderedSticky = shuffle(sticky)
+    .sort((a, b) => b.weight - a.weight)
+    .map(item => item.fact);
+  const selected = [...orderedSticky, ...shuffle(rest)].slice(0, targetSize);
+  return shuffle(selected);
+}
+
+export function getStageStep(progress, stageId) {
+  if (progress.masteredStages.includes(stageId)) return 'mastered';
+  return progress.stageProgress?.[stageId] ?? 0;
+}
+
+export function setStageStep(progress, stageId, step) {
+  if (!progress.stageProgress) progress.stageProgress = {};
+  progress.stageProgress[stageId] = step;
 }
 
 export function buildJumpTest(stagesInTrack, targetStageId, totalQuestions = 15) {
@@ -69,19 +120,26 @@ export function evaluateQuiz(correctCount, totalCount, threshold = PASS_THRESHOL
 export function unlockThroughStage(progress, stagesInTrack, targetStageId, markTargetMastered = false) {
   const targetIdx = stagesInTrack.findIndex(s => s.id === targetStageId);
   if (targetIdx === -1) return;
+  if (!progress.stageProgress) progress.stageProgress = {};
 
   for (let i = 0; i <= targetIdx; i++) {
     const id = stagesInTrack[i].id;
     if (!progress.unlockedStages.includes(id)) {
       progress.unlockedStages.push(id);
     }
-    if (i < targetIdx && !progress.masteredStages.includes(id)) {
-      progress.masteredStages.push(id);
+    if (i < targetIdx) {
+      if (!progress.masteredStages.includes(id)) {
+        progress.masteredStages.push(id);
+      }
+      progress.stageProgress[id] = 'mastered';
     }
   }
 
-  if (markTargetMastered && !progress.masteredStages.includes(targetStageId)) {
-    progress.masteredStages.push(targetStageId);
+  if (markTargetMastered) {
+    if (!progress.masteredStages.includes(targetStageId)) {
+      progress.masteredStages.push(targetStageId);
+    }
+    progress.stageProgress[targetStageId] = 'mastered';
   }
   const next = stagesInTrack[targetIdx + 1];
   if (next && !progress.unlockedStages.includes(next.id)) {

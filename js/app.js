@@ -8,11 +8,14 @@ import {
     getActiveProgress
 } from './storage.js';
 import {
-    buildLevelQuiz,
+    buildFullStagePass,
+    buildLevelRetakeQuiz,
     buildJumpTest,
     buildDojoQuiz,
     evaluateQuiz,
-    unlockThroughStage
+    unlockThroughStage,
+    getStageStep,
+    setStageStep
 } from './engine.js';
 import { playCorrect, playWrong, playLevelUp } from './audio.js';
 
@@ -33,9 +36,10 @@ const TRACK_META = {
 
 let activeTrack = null; // 'addition' | 'multiplication' | null
 let activeView = 'homeView';
-let session = null; // { mode, track, stage, questions, index, correct, missed, input, assist, flipped, movedCount, answered }
+let session = null; // { mode, track, stage, passStep, questions, index, correct, missed, input, assist, showHint, showVisual, attempts, missedCurrent, flipped, movedCount, answered }
 let nextUpStage = null;
-let resultsNextStage = null;
+let resultsPrimaryAction = null;
+let resultsRetryAction = null;
 
 const el = id => document.getElementById(id);
 
@@ -137,6 +141,72 @@ function renderHome() {
     showView('homeView');
 }
 
+function canShowVisual(q) {
+    return (
+        (q.op === '+' && q.a <= 10 && q.b <= 10) ||
+        (q.op === '×' && q.a > 0 && q.b > 0 && q.a <= 12 && q.b <= 12)
+    );
+}
+
+function getStepMeta(step) {
+    if (step === 0) {
+        return {
+            badge: 'Pass 1/3 · Visual + Trick',
+            short: 'Pass 1 of 3 · Visual + Trick',
+            cta: 'Play Pass 1',
+            assist: 'guided',
+            pips: ['active', '', '']
+        };
+    }
+    if (step === 1) {
+        return {
+            badge: 'Pass 2/3 · Trick Only',
+            short: 'Pass 2 of 3 · Trick Only',
+            cta: 'Play Pass 2',
+            assist: 'hint',
+            pips: ['done', 'active', '']
+        };
+    }
+    if (step === 2) {
+        return {
+            badge: 'Pass 3/3 · No Hints',
+            short: 'Pass 3 of 3 · Final Test (No Hints)',
+            cta: 'Start Final Test',
+            assist: 'pure',
+            pips: ['done', 'done', 'active']
+        };
+    }
+    if (step === 'retake') {
+        return {
+            badge: 'Retake · No Hints',
+            short: 'Final Test · Quick Retake (No Hints)',
+            cta: 'Quick Retake',
+            assist: 'pure',
+            pips: ['done', 'done', 'retake']
+        };
+    }
+    return {
+        badge: 'Fluency Replay',
+        short: 'Mastered',
+        cta: 'Play Again',
+        assist: 'pure',
+        pips: ['done', 'done', 'done']
+    };
+}
+
+function buildPassProgressMarkup(step) {
+    const meta = getStepMeta(step);
+    const pipsHtml = meta.pips
+        .map(cls => `<span class="pass-pip${cls ? ' ' + cls : ''}"></span>`)
+        .join('');
+    return `
+      <div class="pass-progress">
+        <div class="pass-pips" aria-hidden="true">${pipsHtml}</div>
+        <span class="pass-label">${meta.short}</span>
+      </div>
+    `;
+}
+
 function renderTrackView(trackName) {
     activeTrack = trackName;
     const meta = TRACK_META[trackName];
@@ -155,10 +225,14 @@ function renderTrackView(trackName) {
     ) || null;
 
     if (nextUpStage) {
+        const nextStep = getStageStep(progress, nextUpStage.id);
+        const stepMeta = getStepMeta(nextStep);
         el('nextUpBanner').hidden = false;
         el('nextUpTitle').textContent = `Level ${nextUpStage.level}: ${nextUpStage.title}`;
-        el('nextUpTrick').textContent = nextUpStage.trickName;
-        el('nextUpPlayBtn').textContent = `Play Level ${nextUpStage.level} ▶`;
+        el('nextUpTrick').textContent = `${stepMeta.short} — ${nextUpStage.trickName}`;
+        el('nextUpPlayBtn').textContent = nextStep === 0
+            ? `Play Level ${nextUpStage.level} · Pass 1 ▶`
+            : `${stepMeta.cta} ▶`;
     } else {
         el('nextUpBanner').hidden = true;
     }
@@ -170,6 +244,8 @@ function renderTrackView(trackName) {
         const mastered = progress.masteredStages.includes(stage.id);
         const unlocked = progress.unlockedStages.includes(stage.id);
         const isCurrent = nextUpStage && nextUpStage.id === stage.id;
+        const step = getStageStep(progress, stage.id);
+        const stepMeta = getStepMeta(step);
 
         const card = document.createElement('div');
         card.className = `stage-card${mastered ? ' mastered' : ''}${isCurrent ? ' current' : ''}${!unlocked ? ' locked' : ''}`;
@@ -180,6 +256,7 @@ function renderTrackView(trackName) {
       </div>
       <h3 class="stage-title">${stage.title}</h3>
       <p class="stage-trick">${stage.trickName}</p>
+      ${unlocked && !mastered ? buildPassProgressMarkup(step) : ''}
       <div class="stage-actions"></div>
     `;
 
@@ -187,7 +264,7 @@ function renderTrackView(trackName) {
         if (unlocked) {
             const btn = document.createElement('button');
             btn.className = mastered ? 'btn btn-secondary' : 'btn btn-primary';
-            btn.textContent = mastered ? 'Play Again' : 'Play';
+            btn.textContent = stepMeta.cta;
             btn.addEventListener('click', () => startSession('level', trackName, stage));
             actions.appendChild(btn);
         } else {
@@ -204,7 +281,7 @@ function renderTrackView(trackName) {
     showView('trackView');
 }
 
-function startSession(mode, track, stage = null) {
+function startSession(mode, track, stage = null, options = {}) {
     activeTrack = track;
     const progress = getActiveProgress(store);
     const count = Number(progress.questionCount) || 15;
@@ -214,31 +291,48 @@ function startSession(mode, track, stage = null) {
     let questions = [];
     let title = '';
     let badge = '';
+    let assist = 'guided';
+    let passStep = null;
 
     if (mode === 'level') {
-        questions = buildLevelQuiz(stage, count);
+        passStep = options.passStep !== undefined ? options.passStep : getStageStep(progress, stage.id);
+        const stepMeta = getStepMeta(passStep);
         title = `Level ${stage.level}: ${stage.title}`;
-        badge = 'Practice';
+        badge = stepMeta.badge;
+        assist = stepMeta.assist;
+
+        if (passStep === 0 || passStep === 1 || passStep === 2) {
+            questions = buildFullStagePass(stage);
+        } else {
+            questions = buildLevelRetakeQuiz(stage, progress.stickyFacts, count);
+        }
     } else if (mode === 'jump') {
         questions = buildJumpTest(stagesInTrack, stage.id, count);
         title = `Jump to Level ${stage.level}`;
         badge = 'Jump Test (80%)';
+        assist = 'pure';
     } else {
         questions = buildDojoQuiz(stagesInTrack, progress.stickyFacts, count);
         title = `${meta.name} Mix`;
         badge = 'Mixed Review';
+        assist = 'guided';
     }
 
     session = {
         mode,
         track,
         stage,
+        passStep,
         questions,
         index: 0,
         correct: 0,
         missed: [],
         input: '',
-        assist: mode === 'jump' ? 'pure' : 'guided',
+        assist,
+        showHint: assist === 'guided' || assist === 'hint',
+        showVisual: assist === 'guided',
+        attempts: 0,
+        missedCurrent: false,
         flipped: false,
         movedCount: 0,
         answered: false
@@ -247,7 +341,7 @@ function startSession(mode, track, stage = null) {
     el('backToTrackBtn').textContent = `← ${meta.name}`;
     el('practiceTitle').textContent = title;
     el('practiceModeBadge').textContent = badge;
-    el('practiceAssistToggle').hidden = mode === 'jump';
+    el('practiceAssistToggle').hidden = !(mode === 'dojo' || (mode === 'level' && passStep === 'mastered'));
     updateAssistChips();
     renderQuestion();
     showView('practiceView');
@@ -270,7 +364,7 @@ function updateAssistChips() {
 function renderVisual(q) {
     const stage = el('visualStage');
     stage.innerHTML = '';
-    if (session.assist !== 'guided') return;
+    if (!session.showVisual) return;
 
     if (q.op === '+' && q.a <= 10 && q.b <= 10) {
         const aCount = q.a;
@@ -352,10 +446,23 @@ function renderVisual(q) {
 function renderQuestion() {
     const q = session.questions[session.index];
     const total = session.questions.length;
+
+    session.attempts = 0;
+    session.missedCurrent = false;
+    session.showHint = session.assist === 'guided' || session.assist === 'hint';
+    session.showVisual = session.assist === 'guided';
+
     el('progressText').textContent = `${session.index + 1} / ${total}`;
     el('progressBarFill').style.width = `${(session.index / total) * 100}%`;
     el('equationDisplay').textContent = `${q.a} ${q.op} ${q.b} = ?`;
-    el('hintDisplay').textContent = session.assist === 'pure' ? '' : `Trick: ${q.hint}`;
+
+    const hintEl = el('hintDisplay');
+    hintEl.className = 'hint-banner';
+    hintEl.textContent = session.showHint ? `Trick: ${q.hint}` : '';
+
+    const visualEl = el('visualStage');
+    visualEl.className = 'visual-stage';
+
     const answerBox = el('answerBox');
     answerBox.value = session.input;
     answerBox.readOnly = false;
@@ -363,6 +470,14 @@ function renderQuestion() {
     el('feedbackMsg').textContent = '';
     el('submitAnswerBtn').textContent = 'Check Answer';
     renderVisual(q);
+}
+
+function triggerWrongRetry() {
+    const answerBox = el('answerBox');
+    answerBox.classList.remove('wrong-retry');
+    void answerBox.offsetWidth;
+    answerBox.classList.add('wrong-retry');
+    focusAnswerBox();
 }
 
 function submitAnswer() {
@@ -377,29 +492,78 @@ function submitAnswer() {
     const q = session.questions[session.index];
     const val = Number(session.input);
     const key = `${q.a}${q.op}${q.b}`;
-    session.answered = true;
-    el('answerBox').readOnly = true;
+    const answerBox = el('answerBox');
 
     if (val === q.ans) {
-        session.correct++;
+        session.answered = true;
+        answerBox.readOnly = true;
         progress.totalSolved++;
-        progress.streak++;
-        if (progress.stickyFacts[key]) {
-            progress.stickyFacts[key] = Math.max(0, progress.stickyFacts[key] - 1);
+
+        if (!session.missedCurrent) {
+            session.correct++;
+            progress.streak++;
+            if (progress.stickyFacts[key]) {
+                progress.stickyFacts[key] = Math.max(0, progress.stickyFacts[key] - 1);
+            }
+            el('feedbackMsg').textContent = 'Spot on! ✦';
+        } else {
+            el('feedbackMsg').textContent = 'You got it! ✦';
         }
-        el('answerBox').classList.add('correct');
-        el('feedbackMsg').textContent = 'Spot on! ✦';
+
+        answerBox.className = 'answer-box correct';
         playCorrect(progress.muted);
-    } else {
+        saveStore(store);
+        el('submitAnswerBtn').textContent =
+            session.index + 1 < session.questions.length ? 'Next Question →' : 'See Results';
+        return;
+    }
+
+    session.attempts++;
+    if (!session.missedCurrent) {
+        session.missedCurrent = true;
         progress.streak = 0;
         progress.stickyFacts[key] = (progress.stickyFacts[key] || 0) + 1;
         session.missed.push(q);
-        el('answerBox').classList.add('wrong');
-        el('feedbackMsg').textContent = `Not quite — ${q.a} ${q.op} ${q.b} = ${q.ans} (${q.hint})`;
-        playWrong(progress.muted);
+        saveStore(store);
     }
 
-    saveStore(store);
+    playWrong(progress.muted);
+
+    if (!session.showHint) {
+        session.input = '';
+        answerBox.value = '';
+        session.showHint = true;
+        const hintEl = el('hintDisplay');
+        hintEl.textContent = `Trick: ${q.hint}`;
+        hintEl.className = 'hint-banner revealed';
+        el('feedbackMsg').textContent = 'Not quite — try again using the trick!';
+        triggerWrongRetry();
+        return;
+    }
+
+    if (!session.showVisual && canShowVisual(q)) {
+        session.input = '';
+        answerBox.value = '';
+        session.showVisual = true;
+        renderVisual(q);
+        el('visualStage').className = 'visual-stage revealed';
+        el('feedbackMsg').textContent = 'Try one more time with the picture!';
+        triggerWrongRetry();
+        return;
+    }
+
+    if (session.attempts === 1 && session.assist === 'guided') {
+        session.input = '';
+        answerBox.value = '';
+        el('feedbackMsg').textContent = 'Not quite — check the picture and try again!';
+        triggerWrongRetry();
+        return;
+    }
+
+    session.answered = true;
+    answerBox.readOnly = true;
+    answerBox.className = 'answer-box wrong';
+    el('feedbackMsg').textContent = `The answer is ${q.ans} — ${q.a} ${q.op} ${q.b} = ${q.ans} (${q.hint})`;
     el('submitAnswerBtn').textContent =
         session.index + 1 < session.questions.length ? 'Next Question →' : 'See Results';
 }
@@ -425,45 +589,120 @@ function finishSession() {
     const stages = ALL_TRACKS[session.track];
     const meta = TRACK_META[session.track];
 
-    resultsNextStage = null;
+    resultsPrimaryAction = null;
+    resultsRetryAction = null;
     el('resultsBackBtn').textContent = `← ${meta.name}`;
     el('progressBarFill').style.width = '100%';
-    el('resultsSummary').textContent = `Score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%).`;
+
+    const retryBtn = el('retryBtn');
+    const nextBtn = el('nextLevelBtn');
+    retryBtn.hidden = false;
+    nextBtn.hidden = true;
 
     if (session.mode === 'dojo') {
         el('resultsIcon').textContent = '🌌';
         el('resultsTitle').textContent = 'Mix Practice Complete!';
+        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
         el('resultsDetail').textContent = 'Tricky facts will show up more often next time to help you master them.';
+        retryBtn.textContent = 'Try Again';
+        resultsRetryAction = () => startSession('dojo', session.track);
         if (result.passed) playLevelUp(progress.muted);
-    } else if (result.passed) {
+    } else if (session.mode === 'level' && session.passStep === 0) {
+        const currentStored = getStageStep(progress, session.stage.id);
+        if (currentStored === 0) {
+            setStageStep(progress, session.stage.id, 1);
+            saveStore(store);
+        }
+        playLevelUp(progress.muted);
+        el('resultsIcon').textContent = '✨';
+        el('resultsTitle').textContent = 'Pass 1 Complete!';
+        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
+        el('resultsDetail').textContent = 'Nice work with Visual + Trick! Ready for Pass 2 with Trick Only?';
+        retryBtn.textContent = 'Practice Pass 1 Again';
+        resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 0 });
+        nextBtn.hidden = false;
+        nextBtn.textContent = 'Start Pass 2 (Trick Only) →';
+        resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
+    } else if (session.mode === 'level' && session.passStep === 1) {
+        const currentStored = getStageStep(progress, session.stage.id);
+        if (currentStored === 0 || currentStored === 1) {
+            setStageStep(progress, session.stage.id, 2);
+            saveStore(store);
+        }
+        const nextStep = getStageStep(progress, session.stage.id) === 'retake' ? 'retake' : 2;
+        playLevelUp(progress.muted);
+        el('resultsIcon').textContent = '🚀';
+        el('resultsTitle').textContent = 'Pass 2 Complete!';
+        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
+        el('resultsDetail').textContent = nextStep === 'retake'
+            ? 'Great warm-up! Now try the shorter retake with no hints.'
+            : 'Now show what you know on the Final Pass — no visual and no trick!';
+        retryBtn.textContent = 'Practice Pass 2 Again';
+        resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
+        nextBtn.hidden = false;
+        nextBtn.textContent = nextStep === 'retake' ? 'Try Quick Retake →' : 'Start Final Pass (No Hints) →';
+        resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: nextStep });
+    } else if (session.mode === 'level' && (session.passStep === 2 || session.passStep === 'retake')) {
+        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%) without hints.`;
+        if (result.passed) {
+            unlockThroughStage(progress, stages, session.stage.id, true);
+            saveStore(store);
+            playLevelUp(progress.muted);
+            el('resultsIcon').textContent = '🌟';
+            el('resultsTitle').textContent = 'Star Lit!';
+            el('resultsDetail').textContent = `You mastered ${session.stage.title} with no hints!`;
+            retryBtn.textContent = 'Practice Again';
+            resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 'mastered' });
+            const idx = stages.findIndex(s => s.id === session.stage.id);
+            const nextStage = idx !== -1 ? stages[idx + 1] : null;
+            if (nextStage) {
+                nextBtn.hidden = false;
+                nextBtn.textContent = `Play Level ${nextStage.level} →`;
+                resultsPrimaryAction = () => startSession('level', session.track, nextStage);
+            }
+        } else {
+            if (!progress.masteredStages.includes(session.stage.id)) {
+                setStageStep(progress, session.stage.id, 'retake');
+                saveStore(store);
+            }
+            el('resultsIcon').textContent = '🛸';
+            el('resultsTitle').textContent = 'Almost There!';
+            el('resultsDetail').textContent = 'Review the tricky ones below, then try a shorter retake without hints!';
+            retryBtn.textContent = 'Practice with Tricks';
+            resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
+            nextBtn.hidden = false;
+            nextBtn.textContent = 'Try Quick Retake →';
+            resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: 'retake' });
+        }
+    } else if (session.mode === 'level' && session.passStep === 'mastered') {
         el('resultsIcon').textContent = '🌟';
-        if (session.mode === 'jump') {
+        el('resultsTitle').textContent = 'Fluency Replay Complete!';
+        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
+        el('resultsDetail').textContent = `${session.stage.title} is mastered.`;
+        retryBtn.textContent = 'Try Again';
+        resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 'mastered' });
+        if (result.passed) playLevelUp(progress.muted);
+    } else if (session.mode === 'jump') {
+        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%).`;
+        if (result.passed) {
             unlockThroughStage(progress, stages, session.stage.id, false);
+            saveStore(store);
+            playLevelUp(progress.muted);
+            el('resultsIcon').textContent = '🌟';
             el('resultsTitle').textContent = `Jumped to Level ${session.stage.level}!`;
             el('resultsDetail').textContent = `${session.stage.title} is now unlocked and earlier stars are lit.`;
-            resultsNextStage = session.stage;
+            retryBtn.textContent = 'Retake Jump Test';
+            resultsRetryAction = () => startSession('jump', session.track, session.stage);
+            nextBtn.hidden = false;
+            nextBtn.textContent = `Play Level ${session.stage.level} →`;
+            resultsPrimaryAction = () => startSession('level', session.track, session.stage);
         } else {
-            unlockThroughStage(progress, stages, session.stage.id, true);
-            el('resultsTitle').textContent = 'Star Lit!';
-            el('resultsDetail').textContent = `You mastered ${session.stage.title}!`;
-            const idx = stages.findIndex(s => s.id === session.stage.id);
-            if (idx !== -1 && stages[idx + 1]) {
-                resultsNextStage = stages[idx + 1];
-            }
+            el('resultsIcon').textContent = '🛸';
+            el('resultsTitle').textContent = 'Almost There!';
+            el('resultsDetail').textContent = 'Take a peek at the tricky ones below and try again.';
+            retryBtn.textContent = 'Try Again';
+            resultsRetryAction = () => startSession('jump', session.track, session.stage);
         }
-        saveStore(store);
-        playLevelUp(progress.muted);
-    } else {
-        el('resultsIcon').textContent = '🛸';
-        el('resultsTitle').textContent = 'Almost There!';
-        el('resultsDetail').textContent = 'Take a peek at the tricky ones below and try again.';
-    }
-
-    if (resultsNextStage) {
-        el('nextLevelBtn').hidden = false;
-        el('nextLevelBtn').textContent = `Play Level ${resultsNextStage.level} →`;
-    } else {
-        el('nextLevelBtn').hidden = true;
     }
 
     if (session.missed.length > 0) {
@@ -487,7 +726,9 @@ function handleKeyInput(key) {
     if (key === 'clear') session.input = '';
     else if (key === 'back') session.input = session.input.slice(0, -1);
     else if (/^\d$/.test(key) && session.input.length < 4) session.input += key;
-    el('answerBox').value = session.input;
+    const answerBox = el('answerBox');
+    answerBox.classList.remove('wrong-retry');
+    answerBox.value = session.input;
 }
 
 function refreshCurrentLandingView() {
@@ -526,11 +767,11 @@ el('resultsBackBtn').addEventListener('click', () => {
     if (activeTrack) renderTrackView(activeTrack);
     else renderHome();
 });
-el('retryBtn').addEventListener('click', () => startSession(session.mode, session.track, session.stage));
+el('retryBtn').addEventListener('click', () => {
+    if (resultsRetryAction) resultsRetryAction();
+});
 el('nextLevelBtn').addEventListener('click', () => {
-    if (session && resultsNextStage) {
-        startSession('level', session.track, resultsNextStage);
-    }
+    if (resultsPrimaryAction) resultsPrimaryAction();
 });
 
 el('submitAnswerBtn').addEventListener('click', submitAnswer);
@@ -548,6 +789,7 @@ el('answerBox').addEventListener('input', e => {
     const cleaned = e.target.value.replace(/\D/g, '').slice(0, 4);
     session.input = cleaned;
     e.target.value = cleaned;
+    e.target.classList.remove('wrong-retry');
 });
 
 function getTypedDigit(e) {
@@ -623,8 +865,15 @@ document.querySelectorAll('#practiceAssistToggle .chip').forEach(btn => {
     btn.addEventListener('click', () => {
         if (!session) return;
         session.assist = btn.dataset.assist;
+        session.showHint = session.assist === 'guided' || session.assist === 'hint';
+        session.showVisual = session.assist === 'guided';
         updateAssistChips();
-        renderQuestion();
+        const q = session.questions[session.index];
+        const hintEl = el('hintDisplay');
+        hintEl.className = 'hint-banner';
+        hintEl.textContent = session.showHint ? `Trick: ${q.hint}` : '';
+        el('visualStage').className = 'visual-stage';
+        renderVisual(q);
     });
 });
 

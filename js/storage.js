@@ -4,6 +4,7 @@ export function createEmptyProgress() {
   return {
     masteredStages: [],
     unlockedStages: ['add-0-1', 'mult-0-1'],
+    stageProgress: {},
     stickyFacts: {},
     totalSolved: 0,
     streak: 0,
@@ -72,8 +73,9 @@ export function resetActiveProgress(store) {
 }
 
 export function getActiveProgress(store) {
-  if (store.activeId === 'guest' || !store.profiles[store.activeId]) {
-    return guestProgress;
-  }
-  return store.profiles[store.activeId].progress;
+  const progress = (store.activeId === 'guest' || !store.profiles[store.activeId])
+    ? guestProgress
+    : store.profiles[store.activeId].progress;
+  if (!progress.stageProgress) progress.stageProgress = {};
+  return progress;
 }
