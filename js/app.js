@@ -13,6 +13,7 @@ import {
     buildJumpTest,
     buildDojoQuiz,
     evaluateQuiz,
+    evaluatePassOutcome,
     unlockThroughStage,
     getStageStep,
     setStageStep
@@ -42,6 +43,7 @@ let lessonState = null; // { track, stage, fromPractice, exampleIndices }
 let nextUpStage = null;
 let resultsPrimaryAction = null;
 let resultsRetryAction = null;
+let resultsAltAction = null;
 
 const el = id => document.getElementById(id);
 
@@ -561,6 +563,7 @@ function startSession(mode, track, stage = null, options = {}) {
         questions,
         index: 0,
         correct: 0,
+        outcomes: [],
         missed: [],
         input: '',
         assist,
@@ -899,6 +902,7 @@ function submitAnswer() {
 
         if (!session.missedCurrent) {
             session.correct++;
+            session.outcomes[session.index] = true;
             progress.streak++;
             if (progress.stickyFacts[key]) {
                 progress.stickyFacts[key] = Math.max(0, progress.stickyFacts[key] - 1);
@@ -919,6 +923,7 @@ function submitAnswer() {
     session.attempts++;
     if (!session.missedCurrent) {
         session.missedCurrent = true;
+        session.outcomes[session.index] = false;
         progress.streak = 0;
         progress.stickyFacts[key] = (progress.stickyFacts[key] || 0) + 1;
         session.missed.push(q);
@@ -989,14 +994,20 @@ function finishSession() {
 
     resultsPrimaryAction = null;
     resultsRetryAction = null;
+    resultsAltAction = null;
     el('resultsBackBtn').textContent = `← ${meta.name}`;
     el('progressBarFill').style.width = '100%';
 
     const retryBtn = el('retryBtn');
     const nextBtn = el('nextLevelBtn');
+    const altBtn = el('resultsAltBtn');
     const resultsLessonBtn = el('resultsLessonBtn');
     retryBtn.hidden = false;
+    retryBtn.className = 'btn btn-secondary btn-lg';
     nextBtn.hidden = true;
+    nextBtn.className = 'btn btn-primary btn-lg';
+    altBtn.hidden = true;
+    altBtn.className = 'btn btn-secondary btn-lg';
     resultsLessonBtn.hidden = !(session.mode === 'level' && session.stage);
 
     if (session.mode === 'dojo') {
@@ -1008,40 +1019,105 @@ function finishSession() {
         resultsRetryAction = () => startSession('dojo', session.track);
         if (result.passed) playLevelUp(progress.muted);
     } else if (session.mode === 'level' && session.passStep === 0) {
+        const outcome = evaluatePassOutcome(0, session.outcomes);
         const currentStored = getStageStep(progress, session.stage.id);
-        if (currentStored === 0) {
-            setStageStep(progress, session.stage.id, 1);
-            saveStore(store);
+        if (outcome.passed) {
+            if (currentStored === 0) {
+                setStageStep(progress, session.stage.id, 1);
+                saveStore(store);
+            }
+            playLevelUp(progress.muted);
+            el('resultsIcon').textContent = '✨';
+            el('resultsTitle').textContent = 'Pass 1 Complete!';
+            el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
+            el('resultsDetail').textContent = 'Nice work with Visual + Trick! Ready for Pass 2 with Trick Only?';
+            retryBtn.textContent = 'Practice Pass 1 Again';
+            resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 0 });
+            nextBtn.hidden = false;
+            nextBtn.textContent = 'Start Pass 2 (Trick Only) →';
+            resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
+        } else if (outcome.passedSecondHalfOnly) {
+            const half = outcome.secondHalf;
+            el('resultsIcon').textContent = '💡';
+            el('resultsTitle').textContent = 'Strong Finish — Review Recommended';
+            el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}% overall, ${half.correctCount} / ${half.totalCount} = ${half.percent}% on the second half). Passing is ${result.required} / ${result.totalCount} (80%).`;
+            el('resultsDetail').textContent = 'You got the hang of the trick in the second half! We recommend reviewing the lesson or practicing Pass 1 again, or you can continue to Pass 2.';
+            retryBtn.className = 'btn btn-primary btn-lg';
+            retryBtn.textContent = 'Practice Pass 1 Again';
+            resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 0 });
+            nextBtn.hidden = false;
+            nextBtn.className = 'btn btn-secondary btn-lg';
+            nextBtn.textContent = 'Continue to Pass 2 →';
+            resultsPrimaryAction = () => {
+                if (getStageStep(progress, session.stage.id) === 0) {
+                    setStageStep(progress, session.stage.id, 1);
+                    saveStore(store);
+                }
+                startSession('level', session.track, session.stage, { passStep: 1 });
+            };
+        } else {
+            el('resultsIcon').textContent = '🛸';
+            el('resultsTitle').textContent = 'Review & Try Pass 1 Again';
+            el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%).`;
+            el('resultsDetail').textContent = 'Let’s review the lesson and the tricky ones below, then try Pass 1 again with visuals!';
+            retryBtn.className = 'btn btn-primary btn-lg';
+            retryBtn.textContent = 'Try Pass 1 Again ▶';
+            resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 0 });
         }
-        playLevelUp(progress.muted);
-        el('resultsIcon').textContent = '✨';
-        el('resultsTitle').textContent = 'Pass 1 Complete!';
-        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
-        el('resultsDetail').textContent = 'Nice work with Visual + Trick! Ready for Pass 2 with Trick Only?';
-        retryBtn.textContent = 'Practice Pass 1 Again';
-        resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 0 });
-        nextBtn.hidden = false;
-        nextBtn.textContent = 'Start Pass 2 (Trick Only) →';
-        resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
     } else if (session.mode === 'level' && session.passStep === 1) {
+        const outcome = evaluatePassOutcome(1, session.outcomes);
         const currentStored = getStageStep(progress, session.stage.id);
-        if (currentStored === 0 || currentStored === 1) {
-            setStageStep(progress, session.stage.id, 2);
-            saveStore(store);
+        const nextStep = currentStored === 'retake' ? 'retake' : 2;
+        if (outcome.passed) {
+            if (currentStored === 0 || currentStored === 1) {
+                setStageStep(progress, session.stage.id, 2);
+                saveStore(store);
+            }
+            playLevelUp(progress.muted);
+            el('resultsIcon').textContent = '🚀';
+            el('resultsTitle').textContent = 'Pass 2 Complete!';
+            el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
+            el('resultsDetail').textContent = nextStep === 'retake'
+                ? 'Great warm-up! Now try the shorter retake with no hints.'
+                : 'Now show what you know on the Final Pass — no visual and no trick!';
+            retryBtn.textContent = 'Practice Pass 2 Again';
+            resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
+            nextBtn.hidden = false;
+            nextBtn.textContent = nextStep === 'retake' ? 'Try Quick Retake →' : 'Start Final Pass (No Hints) →';
+            resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: nextStep });
+        } else if (outcome.canContinue) {
+            el('resultsIcon').textContent = '💡';
+            el('resultsTitle').textContent = 'Almost Ready for the Final Pass!';
+            el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%).`;
+            el('resultsDetail').textContent = 'Practice Pass 2 again or go back to Pass 1 to see visuals for every problem — or continue to the Final Pass if you feel ready.';
+            altBtn.hidden = false;
+            altBtn.textContent = 'Back to Pass 1 (Visuals)';
+            resultsAltAction = () => startSession('level', session.track, session.stage, { passStep: 0 });
+            retryBtn.className = 'btn btn-primary btn-lg';
+            retryBtn.textContent = 'Practice Pass 2 Again';
+            resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
+            nextBtn.hidden = false;
+            nextBtn.className = 'btn btn-secondary btn-lg';
+            nextBtn.textContent = nextStep === 'retake' ? 'Try Quick Retake →' : 'Continue to Final Pass →';
+            resultsPrimaryAction = () => {
+                if (currentStored === 0 || currentStored === 1) {
+                    setStageStep(progress, session.stage.id, 2);
+                    saveStore(store);
+                }
+                startSession('level', session.track, session.stage, { passStep: nextStep });
+            };
+        } else {
+            el('resultsIcon').textContent = '🛸';
+            el('resultsTitle').textContent = 'Let’s Practice Pass 2 Again!';
+            el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Score at least ${outcome.minResult.required} / ${result.totalCount} (50%) to move on.`;
+            el('resultsDetail').textContent = 'Retake Pass 2 using the tricks, or go back to Pass 1 to get visuals on every problem first.';
+            altBtn.hidden = false;
+            altBtn.textContent = 'Back to Pass 1 (Visuals)';
+            resultsAltAction = () => startSession('level', session.track, session.stage, { passStep: 0 });
+            retryBtn.className = 'btn btn-primary btn-lg';
+            retryBtn.textContent = 'Retake Pass 2 (Trick Only) ▶';
+            resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
         }
-        const nextStep = getStageStep(progress, session.stage.id) === 'retake' ? 'retake' : 2;
-        playLevelUp(progress.muted);
-        el('resultsIcon').textContent = '🚀';
-        el('resultsTitle').textContent = 'Pass 2 Complete!';
-        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
-        el('resultsDetail').textContent = nextStep === 'retake'
-            ? 'Great warm-up! Now try the shorter retake with no hints.'
-            : 'Now show what you know on the Final Pass — no visual and no trick!';
-        retryBtn.textContent = 'Practice Pass 2 Again';
-        resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
-        nextBtn.hidden = false;
-        nextBtn.textContent = nextStep === 'retake' ? 'Try Quick Retake →' : 'Start Final Pass (No Hints) →';
-        resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: nextStep });
     } else if (session.mode === 'level' && (session.passStep === 2 || session.passStep === 'retake')) {
         el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%) without hints.`;
         if (result.passed) {
@@ -1199,6 +1275,9 @@ el('resultsLessonBtn').addEventListener('click', () => {
     if (session?.mode === 'level' && session.stage) {
         openLesson(session.track, session.stage, { fromPractice: false });
     }
+});
+el('resultsAltBtn').addEventListener('click', () => {
+    if (resultsAltAction) resultsAltAction();
 });
 el('retryBtn').addEventListener('click', () => {
     if (resultsRetryAction) resultsRetryAction();

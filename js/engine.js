@@ -1,4 +1,5 @@
 export const PASS_THRESHOLD = 0.80; // 80% passing score
+export const PASS2_MIN_THRESHOLD = 0.50; // 50% minimum to avoid required retake on Pass 2
 
 const shuffle = arr => [...arr].sort(() => Math.random() - 0.5);
 
@@ -107,13 +108,57 @@ export function buildDojoQuiz(stagesInTrack, stickyFacts, count = 15) {
 
 export function evaluateQuiz(correctCount, totalCount, threshold = PASS_THRESHOLD) {
   const required = Math.ceil(totalCount * threshold);
-  const percent = Math.round((correctCount / totalCount) * 100);
+  const percent = totalCount ? Math.round((correctCount / totalCount) * 100) : 0;
   return {
     passed: correctCount >= required,
     correctCount,
     totalCount,
     required,
     percent
+  };
+}
+
+export function evaluateSecondHalf(outcomes, threshold = PASS_THRESHOLD) {
+  const startIdx = Math.floor(outcomes.length / 2);
+  const slice = outcomes.slice(startIdx);
+  const correctCount = slice.filter(Boolean).length;
+  return evaluateQuiz(correctCount, slice.length, threshold);
+}
+
+export function evaluatePassOutcome(passStep, outcomes) {
+  const totalCount = outcomes.length;
+  const correctCount = outcomes.filter(Boolean).length;
+  const result = evaluateQuiz(correctCount, totalCount, PASS_THRESHOLD);
+
+  if (passStep === 0) {
+    const secondHalf = evaluateSecondHalf(outcomes, PASS_THRESHOLD);
+    const passedSecondHalfOnly = !result.passed && secondHalf.passed;
+    return {
+      result,
+      secondHalf,
+      passed: result.passed,
+      passedSecondHalfOnly,
+      canContinue: result.passed || secondHalf.passed,
+      recommendReview: !result.passed
+    };
+  }
+
+  if (passStep === 1) {
+    const minResult = evaluateQuiz(correctCount, totalCount, PASS2_MIN_THRESHOLD);
+    return {
+      result,
+      minResult,
+      passed: result.passed,
+      canContinue: minResult.passed,
+      mustRetake: !minResult.passed,
+      offerPass1: !result.passed
+    };
+  }
+
+  return {
+    result,
+    passed: result.passed,
+    canContinue: result.passed
   };
 }
 
