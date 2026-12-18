@@ -361,6 +361,43 @@ function updateAssistChips() {
     });
 }
 
+function getMultiplicationSplit(q, stageId, flipped) {
+    if (stageId === 'mult-11-12' || (!stageId && (q.a === 11 || q.a === 12))) {
+        return {
+            axis: flipped ? 'col' : 'row',
+            splitAt: 10,
+            partA: 10,
+            partB: q.a - 10,
+            other: q.b
+        };
+    }
+
+    if (stageId === 'mult-6-7-8' || (!stageId && q.a >= 6 && q.a <= 8 && q.b >= 6 && q.b <= 8)) {
+        return {
+            axis: flipped ? 'col' : 'row',
+            splitAt: 5,
+            partA: 5,
+            partB: q.a - 5,
+            other: q.b
+        };
+    }
+
+    if (stageId === 'mult-3' || (!stageId && q.hint?.includes('× 2) +'))) {
+        const threeIsA = q.a === 3;
+        const other = threeIsA ? q.b : q.a;
+        const splitOnRow = threeIsA ? !flipped : flipped;
+        return {
+            axis: splitOnRow ? 'row' : 'col',
+            splitAt: 2,
+            partA: 2,
+            partB: 1,
+            other
+        };
+    }
+
+    return null;
+}
+
 function renderVisual(q) {
     const stage = el('visualStage');
     stage.innerHTML = '';
@@ -412,6 +449,8 @@ function renderVisual(q) {
     if (q.op === '×' && q.a > 0 && q.b > 0 && q.a <= 12 && q.b <= 12) {
         const rows = session.flipped ? q.b : q.a;
         const cols = session.flipped ? q.a : q.b;
+        const stageId = session.mode === 'level' ? session.stage?.id : null;
+        const split = getMultiplicationSplit(q, stageId, session.flipped);
 
         const wrap = document.createElement('div');
         wrap.className = 'array-wrap';
@@ -424,7 +463,10 @@ function renderVisual(q) {
             for (let c = 0; c < cols; c++) {
                 const dot = document.createElement('div');
                 dot.className = 'array-dot';
-                if (rows >= 6 && r >= 5) dot.classList.add('split-b');
+                if (split) {
+                    const index = split.axis === 'row' ? r : c;
+                    if (index >= split.splitAt) dot.classList.add('split-b');
+                }
                 grid.appendChild(dot);
             }
         }
@@ -438,6 +480,16 @@ function renderVisual(q) {
         });
 
         wrap.appendChild(grid);
+        if (split) {
+            const legend = document.createElement('div');
+            legend.className = 'array-legend';
+            legend.innerHTML = `
+              <span class="legend-item"><span class="legend-swatch"></span>${split.partA} × ${split.other}</span>
+              <span class="legend-plus">+</span>
+              <span class="legend-item"><span class="legend-swatch split-b"></span>${split.partB} × ${split.other}</span>
+            `;
+            wrap.appendChild(legend);
+        }
         wrap.appendChild(flipBtn);
         stage.appendChild(wrap);
     }
