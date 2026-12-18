@@ -191,10 +191,17 @@
                         class="next-up-trick"
                     >Same or next number</p>
                 </div>
-                <button
-                    id="nextUpPlayBtn"
-                    class="btn btn-primary btn-lg next-up-btn"
-                >Play Level 1 ▶</button>
+                <div class="next-up-actions">
+                    <button
+                        id="nextUpLessonBtn"
+                        class="btn btn-secondary btn-lg"
+                        hidden
+                    >📖 Lesson</button>
+                    <button
+                        id="nextUpPlayBtn"
+                        class="btn btn-primary btn-lg next-up-btn"
+                    >Play Level 1 ▶</button>
+                </div>
             </section>
 
             <section
@@ -202,6 +209,57 @@
                 class="constellation-grid"
                 aria-label="Levels"
             ></section>
+        </main>
+
+        <!-- Lesson Screen -->
+        <main
+            id="lessonView"
+            class="view lesson-view"
+            hidden
+        >
+            <div class="lesson-topbar">
+                <button
+                    id="lessonBackBtn"
+                    class="btn btn-ghost btn-nav"
+                >← Levels</button>
+                <div class="lesson-heading-group">
+                    <span
+                        id="lessonLevelEyebrow"
+                        class="lesson-eyebrow"
+                    >Level 1 Lesson</span>
+                    <h2
+                        id="lessonTitle"
+                        class="lesson-title"
+                    >Spark Neighbor (+0, +1)</h2>
+                </div>
+                <span
+                    id="lessonContextBadge"
+                    class="badge"
+                >Before Pass 1</span>
+            </div>
+
+            <section class="lesson-card">
+                <p
+                    id="lessonSummary"
+                    class="lesson-summary"
+                ></p>
+
+                <div
+                    id="lessonTricksContainer"
+                    class="lesson-tricks"
+                ></div>
+
+                <div class="lesson-actions">
+                    <button
+                        id="lessonSecondaryBtn"
+                        class="btn btn-ghost btn-lg"
+                    >← Back to Levels</button>
+                    <button
+                        id="lessonStartBtn"
+                        class="btn btn-primary btn-lg"
+                    >Got It! Start Pass 1 ▶</button>
+                </div>
+            </section>
         </main>
 
         <!-- Practice Screen -->
@@ -225,10 +283,17 @@
                         class="badge"
                     >Practice</span>
                 </div>
-                <div
-                    class="progress-text"
-                    id="progressText"
-                >1 / 15</div>
+                <div class="practice-topbar-right">
+                    <button
+                        id="practiceLessonBtn"
+                        class="btn btn-secondary btn-sm"
+                        hidden
+                    >📖 Lesson</button>
+                    <div
+                        class="progress-text"
+                        id="progressText"
+                    >1 / 15</div>
+                </div>
             </div>
 
             <div class="progress-bar-wrap">
@@ -404,6 +469,11 @@
                         id="resultsBackBtn"
                         class="btn btn-ghost btn-lg"
                     >← Levels</button>
+                    <button
+                        id="resultsLessonBtn"
+                        class="btn btn-secondary btn-lg"
+                        hidden
+                    >📖 Review Lesson</button>
                     <button
                         id="retryBtn"
                         class="btn btn-secondary btn-lg"

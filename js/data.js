@@ -17,15 +17,15 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 1,
     title: 'Spark Neighbor (+0, +1)',
-    trickName: 'Same or next number',
+    trickName: 'Adding 0 keeps the same number; adding 1 jumps to the next number',
     facts: [
       ...makeFacts('+', range(0, 10).flatMap(n => n === 0 ? [[0, 0]] : [[n, 0], [0, n]]), (a, b) => {
         const other = a === 0 ? b : a;
-        return `Adding 0 leaves ${other} the same`;
+        return `Adding 0 adds nothing — ${other} stays the same`;
       }),
       ...makeFacts('+', range(1, 10).flatMap(n => n === 1 ? [[1, 1]] : [[n, 1], [1, n]]), (a, b) => {
         const other = a === 1 ? b : a;
-        return `One step after ${other}`;
+        return `Adding 1 means count up 1 to the next number after ${other}`;
       })
     ]
   },
@@ -34,10 +34,10 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 2,
     title: 'Skip Hop (+2)',
-    trickName: 'Jump by 2s',
+    trickName: 'Skip-count forward by 2 (hop two numbers ahead)',
     facts: makeFacts('+', range(0, 10).flatMap(n => n === 2 ? [[2, 2]] : [[n, 2], [2, n]]), (a, b) => {
       const other = a === 2 ? b : a;
-      return `Hop 2 past ${other}`;
+      return `Start at ${other} and hop forward 2 numbers (${other} → ${other + 1} → ?)`;
     })
   },
   {
@@ -45,18 +45,18 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 3,
     title: 'Twin Stars (Doubles)',
-    trickName: 'n + n anchors',
-    facts: makeFacts('+', range(1, 10).map(n => [n, n]), a => `Double ${a}`)
+    trickName: 'Add a number to itself — memorize these twin pairs',
+    facts: makeFacts('+', range(1, 10).map(n => [n, n]), a => `Double ${a}: two equal groups of ${a}`)
   },
   {
     id: 'add-near-doubles',
     track: 'addition',
     level: 4,
     title: 'Near Twins (Doubles +1)',
-    trickName: 'Double the smaller, add 1',
+    trickName: 'Double the smaller number, then add 1 more',
     facts: makeFacts('+', range(1, 9).flatMap(n => [[n, n + 1], [n + 1, n]]), (a, b) => {
       const s = Math.min(a, b);
-      return `(${s} + ${s}) + 1 = ${s * 2} + 1`;
+      return `Double the smaller number (${s} + ${s} = ${s * 2}), then add 1 more`;
     })
   },
   {
@@ -64,18 +64,19 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 5,
     title: 'Make 10 Friends',
-    trickName: 'Pairs that total 10',
-    facts: makeFacts('+', range(0, 10).map(n => [n, 10 - n]), (a, b) => `${a} and ${b} make 10`)
+    trickName: 'Number friends that fit together to fill a full group of 10',
+    facts: makeFacts('+', range(0, 10).map(n => [n, 10 - n]), (a, b) => `${a} and ${b} are Make-10 friends — together they fill one whole 10`)
   },
   {
     id: 'add-10',
     track: 'addition',
     level: 6,
     title: 'Solar Ten (+10)',
-    trickName: 'Put a 1 in the tens place',
+    trickName: 'Keep the ones digit and put a 1 in the tens place',
     facts: makeFacts('+', range(1, 10).flatMap(n => [[10, n], [n, 10]]), (a, b) => {
       const other = a === 10 ? b : a;
-      return `10 and ${other} ones = ${10 + other}`;
+      if (other === 10) return 'Two full tens: 10 and 10 more';
+      return `1 ten plus ${other} ones — put a 1 in the tens place before ${other}`;
     })
   },
   {
@@ -83,10 +84,10 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 7,
     title: 'The 9s Bridge (+9)',
-    trickName: 'Add 10, minus 1',
+    trickName: 'Since 9 is 1 less than 10, add 10 first and then subtract 1',
     facts: makeFacts('+', range(2, 10).flatMap(n => [[9, n], [n, 9]]), (a, b) => {
       const other = a === 9 ? b : a;
-      return `10 + ${other} − 1 = ${10 + other} − 1`;
+      return `Add 10 first (${other} + 10 = ${other + 10}), then subtract 1`;
     })
   },
   {
@@ -94,7 +95,7 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 8,
     title: 'Supernova Bridge (+8 & +7)',
-    trickName: 'Fill to 10, then add leftovers',
+    trickName: 'Borrow from the smaller number to fill 10, then add what is left',
     facts: makeFacts('+', [
       [8, 3], [3, 8], [8, 4], [4, 8], [8, 5], [5, 8], [8, 6], [6, 8], [8, 7],
       [7, 4], [4, 7], [7, 5], [5, 7], [7, 6], [6, 5]
@@ -102,7 +103,7 @@ export const ADDITION_STAGES = [
       const big = Math.max(a, b);
       const small = Math.min(a, b);
       const need = 10 - big;
-      return `Move ${need} to ${big} → 10 + ${small - need}`;
+      return `Give ${need} from ${small} to ${big} to make 10, leaving 10 + ${small - need}`;
     })
   },
   {
@@ -110,7 +111,7 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 9,
     title: 'Mid-Belt Mix (+3, +4, +5, +6)',
-    trickName: 'Count on or use doubles + 2',
+    trickName: 'Start at the bigger number and count on — or if 2 apart, double the smaller and add 2',
     facts: makeFacts('+', [
       [3, 5], [5, 3], [3, 6], [6, 3], [3, 7], [7, 3], [3, 8], [8, 3],
       [4, 5], [5, 4], [4, 6], [6, 4], [4, 7], [7, 4], [4, 8], [8, 4],
@@ -119,9 +120,9 @@ export const ADDITION_STAGES = [
       const small = Math.min(a, b);
       const big = Math.max(a, b);
       if (big - small === 2) {
-        return `(${small} + ${small}) + 2 = ${small * 2} + 2`;
+        return `They are 2 apart: double ${small} (${small} + ${small} = ${small * 2}), then add 2 more`;
       }
-      return `Start at ${big}, count on ${small}`;
+      return `Start at the bigger number (${big}) and count up ${small} more`;
     })
   }
 ];
@@ -132,10 +133,10 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 1,
     title: 'Zero Ray & Mirror (×0, ×1)',
-    trickName: '×0 is 0; ×1 stays the same',
+    trickName: 'Multiplying by 0 wipes everything out to 0; multiplying by 1 keeps the same number',
     facts: [
-      ...makeFacts('×', range(0, 12).map(n => [n, 0]), () => 'Anything × 0 is 0'),
-      ...makeFacts('×', range(1, 12).map(n => [n, 1]), a => `${a} × 1 stays ${a}`)
+      ...makeFacts('×', range(0, 12).map(n => [n, 0]), () => 'Multiplying by 0 wipes out the number — zero groups always equals 0'),
+      ...makeFacts('×', range(1, 12).map(n => [n, 1]), a => `Multiplying by 1 is like a mirror — ${a} stays the same`)
     ]
   },
   {
@@ -143,10 +144,10 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 2,
     title: 'Binary Stars (×2)',
-    trickName: 'Just double it',
+    trickName: 'Multiplying by 2 means doubling the number (adding it to itself)',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[2, n], [n, 2]]), (a, b) => {
       const n = a === 2 ? b : a;
-      return `${n} + ${n}`;
+      return `Double ${n}: add ${n} + ${n}`;
     })
   },
   {
@@ -154,10 +155,10 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 3,
     title: 'Warp Ten (×10)',
-    trickName: 'Append a zero',
+    trickName: 'Slide the number left into the tens and place a 0 at the end',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[10, n], [n, 10]]), (a, b) => {
       const n = a === 10 ? b : a;
-      return `${n} tens = ${n}0`;
+      return `Multiply by 10: take ${n} and place a 0 at the end (${n} tens)`;
     })
   },
   {
@@ -165,10 +166,10 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 4,
     title: 'Half-Warp (×5)',
-    trickName: 'Half of ×10 (ends in 0 or 5)',
+    trickName: 'Multiply by 10 first, then cut that answer in half (5 is half of 10)',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[5, n], [n, 5]]), (a, b) => {
       const n = a === 5 ? b : a;
-      return `Half of ${n * 10}`;
+      return `Multiply by 10 first (${n} × 10 = ${n * 10}), then take half of ${n * 10}`;
     })
   },
   {
@@ -176,10 +177,10 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 5,
     title: 'Double-Double (×4)',
-    trickName: 'Double, then double again',
+    trickName: 'Double the number once (×2), then double that result again (×4)',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[4, n], [n, 4]]), (a, b) => {
       const n = a === 4 ? b : a;
-      return `Double ${n} (${n * 2}), double again`;
+      return `Double ${n} once to get ${n * 2}, then double ${n * 2} one more time`;
     })
   },
   {
@@ -187,10 +188,10 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 6,
     title: 'The 9s Nebula (×9)',
-    trickName: '×10 minus one group',
+    trickName: 'Multiply by 10 first, then subtract one group of the number',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[9, n], [n, 9]]), (a, b) => {
       const n = a === 9 ? b : a;
-      return `${n * 10} − ${n}`;
+      return `Start with 10 groups (${n} × 10 = ${n * 10}), then subtract 1 group (${n * 10} − ${n})`;
     })
   },
   {
@@ -198,10 +199,10 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 7,
     title: 'Tri-Star (×3)',
-    trickName: 'Double + one more group',
+    trickName: 'Double the number (×2), then add one more group',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[3, n], [n, 3]]), (a, b) => {
       const n = a === 3 ? b : a;
-      return `(${n} × 2) + ${n} = ${n * 2} + ${n}`;
+      return `Double ${n} first (${n} × 2 = ${n * 2}), then add one more ${n} (${n * 2} + ${n})`;
     })
   },
   {
@@ -209,22 +210,24 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 8,
     title: 'Deep Core (×6, ×7, ×8)',
-    trickName: 'Break apart using ×5',
+    trickName: 'Break into a friendly ×5 group plus the leftover groups',
     facts: makeFacts('×', [
       [6, 6], [6, 7], [6, 8], [7, 6], [8, 6],
       [7, 7], [7, 8], [8, 7], [8, 8]
-    ], (a, b) => `(5 × ${b}) + (${a - 5} × ${b}) = ${5 * b} + ${(a - 5) * b}`)
+    ], (a, b) => `Break ${a} into 5 + ${a - 5}: do (5 × ${b} = ${5 * b}) plus (${a - 5} × ${b} = ${(a - 5) * b})`)
   },
   {
     id: 'mult-11-12',
     track: 'multiplication',
     level: 9,
     title: 'Outer Rim (×11, ×12)',
-    trickName: '×10 plus ×1 or ×2',
+    trickName: 'Break 11 into 10 + 1 or 12 into 10 + 2, then add the two parts',
     facts: makeFacts('×', [
       ...range(2, 12).map(n => [11, n]),
       ...range(2, 12).map(n => [12, n])
-    ], (a, b) => a === 11 ? `${b * 10} + ${b}` : `${b * 10} + ${b * 2}`)
+    ], (a, b) => a === 11
+      ? `Break 11 into 10 + 1: do (10 × ${b} = ${b * 10}) plus (1 × ${b} = ${b})`
+      : `Break 12 into 10 + 2: do (10 × ${b} = ${b * 10}) plus (2 × ${b} = ${b * 2})`)
   }
 ];
 

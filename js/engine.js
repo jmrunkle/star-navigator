@@ -99,7 +99,7 @@ export function buildJumpTest(stagesInTrack, targetStageId, totalQuestions = 15)
 }
 
 export function buildDojoQuiz(stagesInTrack, stickyFacts, count = 15) {
-  const allFacts = stagesInTrack.flatMap(s => s.facts);
+  const allFacts = stagesInTrack.flatMap(s => s.facts.map(f => ({ ...f, stageId: s.id })));
   const stickyPool = allFacts.filter(f => (stickyFacts[`${f.a}${f.op}${f.b}`] || 0) > 0);
   const weighted = [...allFacts, ...stickyPool, ...stickyPool];
   return sampleQuestions(weighted, count);

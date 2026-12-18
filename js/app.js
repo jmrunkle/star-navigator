@@ -18,6 +18,7 @@ import {
     setStageStep
 } from './engine.js';
 import { playCorrect, playWrong, playLevelUp } from './audio.js';
+import { LESSONS, renderLessonVisual } from './lessons.js';
 
 const store = loadStore();
 
@@ -37,6 +38,7 @@ const TRACK_META = {
 let activeTrack = null; // 'addition' | 'multiplication' | null
 let activeView = 'homeView';
 let session = null; // { mode, track, stage, passStep, questions, index, correct, missed, input, assist, showHint, showVisual, attempts, missedCurrent, flipped, movedCount, answered }
+let lessonState = null; // { track, stage, fromPractice, exampleIndices }
 let nextUpStage = null;
 let resultsPrimaryAction = null;
 let resultsRetryAction = null;
@@ -81,7 +83,7 @@ function initStarfield() {
 
 function showView(viewId) {
     activeView = viewId;
-    ['homeView', 'trackView', 'practiceView', 'resultsView'].forEach(id => {
+    ['homeView', 'trackView', 'lessonView', 'practiceView', 'resultsView'].forEach(id => {
         el(id).hidden = id !== viewId;
     });
     window.scrollTo(0, 0);
@@ -144,7 +146,7 @@ function renderHome() {
 function canShowVisual(q) {
     return (
         (q.op === '+' && q.a <= 10 && q.b <= 10) ||
-        (q.op === '×' && q.a > 0 && q.b > 0 && q.a <= 12 && q.b <= 12)
+        (q.op === '×' && (q.a === 0 || q.b === 0 || (q.a > 0 && q.b > 0 && q.a <= 12 && q.b <= 12)))
     );
 }
 
@@ -230,9 +232,13 @@ function renderTrackView(trackName) {
         el('nextUpBanner').hidden = false;
         el('nextUpTitle').textContent = `Level ${nextUpStage.level}: ${nextUpStage.title}`;
         el('nextUpTrick').textContent = `${stepMeta.short} — ${nextUpStage.trickName}`;
-        el('nextUpPlayBtn').textContent = nextStep === 0
-            ? `Play Level ${nextUpStage.level} · Pass 1 ▶`
-            : `${stepMeta.cta} ▶`;
+        if (nextStep === 0) {
+            el('nextUpPlayBtn').textContent = `Start Level ${nextUpStage.level} Lesson ▶`;
+            el('nextUpLessonBtn').hidden = true;
+        } else {
+            el('nextUpPlayBtn').textContent = `${stepMeta.cta} ▶`;
+            el('nextUpLessonBtn').hidden = false;
+        }
     } else {
         el('nextUpBanner').hidden = true;
     }
@@ -262,11 +268,26 @@ function renderTrackView(trackName) {
 
         const actions = card.querySelector('.stage-actions');
         if (unlocked) {
-            const btn = document.createElement('button');
-            btn.className = mastered ? 'btn btn-secondary' : 'btn btn-primary';
-            btn.textContent = stepMeta.cta;
-            btn.addEventListener('click', () => startSession('level', trackName, stage));
-            actions.appendChild(btn);
+            if (step === 0) {
+                const lessonBtn = document.createElement('button');
+                lessonBtn.className = 'btn btn-primary';
+                lessonBtn.textContent = 'Start Lesson ▶';
+                lessonBtn.addEventListener('click', () => openLesson(trackName, stage));
+                actions.appendChild(lessonBtn);
+            } else {
+                const btn = document.createElement('button');
+                btn.className = mastered ? 'btn btn-secondary' : 'btn btn-primary';
+                btn.textContent = stepMeta.cta;
+                btn.addEventListener('click', () => startSession('level', trackName, stage));
+                actions.appendChild(btn);
+
+                const lessonBtn = document.createElement('button');
+                lessonBtn.className = 'btn btn-ghost btn-lesson-mini';
+                lessonBtn.textContent = '📖 Lesson';
+                lessonBtn.title = `View ${stage.title} lesson`;
+                lessonBtn.addEventListener('click', () => openLesson(trackName, stage));
+                actions.appendChild(lessonBtn);
+            }
         } else {
             const warpBtn = document.createElement('button');
             warpBtn.className = 'btn btn-ghost';
@@ -279,6 +300,189 @@ function renderTrackView(trackName) {
     });
 
     showView('trackView');
+}
+
+function getLessonStartLabel(step) {
+    if (step === 0) return 'Got It! Start Pass 1 ▶';
+    if (step === 1) return 'Start Pass 2 (Trick Only) ▶';
+    if (step === 2) return 'Start Final Test ▶';
+    if (step === 'retake') return 'Start Quick Retake ▶';
+    return 'Play Again ▶';
+}
+
+function getLessonContextBadge(step, fromPractice) {
+    if (fromPractice && session) {
+        return `Paused · Q ${session.index + 1} / ${session.questions.length}`;
+    }
+    if (step === 0) return 'Before Pass 1';
+    if (step === 1) return 'Pass 2 Review';
+    if (step === 2) return 'Final Test Review';
+    if (step === 'retake') return 'Retake Review';
+    return 'Mastered · Review';
+}
+
+function openStageOrLesson(track, stage) {
+    const progress = getActiveProgress(store);
+    const step = getStageStep(progress, stage.id);
+    if (step === 0) {
+        openLesson(track, stage, { fromPractice: false });
+    } else {
+        startSession('level', track, stage);
+    }
+}
+
+function resumePracticeFromLesson() {
+    if (!session) {
+        if (activeTrack) renderTrackView(activeTrack);
+        else renderHome();
+        return;
+    }
+    showView('practiceView');
+    focusAnswerBox();
+}
+
+function openLesson(track, stage, { fromPractice = false } = {}) {
+    activeTrack = track;
+    const lesson = LESSONS[stage.id];
+    if (!lesson) {
+        startSession('level', track, stage);
+        return;
+    }
+
+    lessonState = {
+        track,
+        stage,
+        fromPractice,
+        exampleIndices: lesson.tricks.map(() => 0)
+    };
+
+    renderLessonContent();
+    showView('lessonView');
+}
+
+function renderTrickVisualAndSteps(trick, trickIdx, panel) {
+    const exIdx = lessonState.exampleIndices[trickIdx] || 0;
+    const ex = trick.examples[exIdx];
+    const visualHost = panel.querySelector('.trick-visual-box');
+    const stepsList = panel.querySelector('.trick-steps');
+
+    visualHost.innerHTML = '';
+    visualHost.appendChild(
+        renderLessonVisual(
+            trick.visualType,
+            ex,
+            nextIdx => {
+                lessonState.exampleIndices[trickIdx] = nextIdx;
+                panel.querySelectorAll('.example-pill').forEach((btn, i) => {
+                    btn.classList.toggle('active', i === nextIdx);
+                });
+                renderTrickVisualAndSteps(trick, trickIdx, panel);
+            },
+            trick.examples
+        )
+    );
+
+    stepsList.innerHTML = '';
+    const steps = trick.stepsFn(ex);
+    steps.forEach(s => {
+        const li = document.createElement('li');
+        li.className = 'trick-step-item';
+        const badge = document.createElement('span');
+        badge.className = 'step-tag';
+        badge.textContent = s.label;
+        const text = document.createElement('span');
+        text.className = 'step-text';
+        text.textContent = s.text;
+        li.append(badge, text);
+        stepsList.appendChild(li);
+    });
+}
+
+function renderLessonContent() {
+    if (!lessonState) return;
+    const { track, stage, fromPractice } = lessonState;
+    const lesson = LESSONS[stage.id];
+    const meta = TRACK_META[track];
+    const progress = getActiveProgress(store);
+    const step = getStageStep(progress, stage.id);
+
+    el('lessonLevelEyebrow').textContent = `${meta.name} · Level ${stage.level} Lesson`;
+    el('lessonTitle').textContent = stage.title;
+    el('lessonContextBadge').textContent = getLessonContextBadge(step, fromPractice);
+    el('lessonSummary').textContent = lesson.summary;
+
+    if (fromPractice) {
+        el('lessonBackBtn').textContent = '← Back to Practice';
+        el('lessonSecondaryBtn').textContent = `← Exit to ${meta.name}`;
+        el('lessonStartBtn').textContent = `Resume Question ${session.index + 1} ▶`;
+    } else {
+        el('lessonBackBtn').textContent = `← ${meta.name}`;
+        el('lessonSecondaryBtn').textContent = '← Back to Levels';
+        el('lessonStartBtn').textContent = getLessonStartLabel(step);
+    }
+
+    const container = el('lessonTricksContainer');
+    container.innerHTML = '';
+
+    lesson.tricks.forEach((trick, trickIdx) => {
+        const panel = document.createElement('article');
+        panel.className = 'trick-panel';
+
+        const header = document.createElement('div');
+        header.className = 'trick-header';
+        const badge = document.createElement('span');
+        badge.className = 'trick-badge';
+        badge.textContent = trick.badge;
+        const title = document.createElement('h3');
+        title.className = 'trick-title';
+        title.textContent = trick.title;
+        header.append(badge, title);
+
+        const rule = document.createElement('p');
+        rule.className = 'trick-rule';
+        rule.textContent = trick.rule;
+
+        const examplesBar = document.createElement('div');
+        examplesBar.className = 'trick-examples';
+        const examplesLabel = document.createElement('span');
+        examplesLabel.className = 'examples-label';
+        examplesLabel.textContent = 'Example:';
+        examplesBar.appendChild(examplesLabel);
+
+        const op = stage.track === 'addition' ? '+' : '×';
+        trick.examples.forEach((ex, exIdx) => {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = `example-pill${exIdx === lessonState.exampleIndices[trickIdx] ? ' active' : ''}`;
+            pill.textContent = ex.label || `${ex.a} ${op} ${ex.b}`;
+            pill.addEventListener('click', () => {
+                lessonState.exampleIndices[trickIdx] = exIdx;
+                examplesBar.querySelectorAll('.example-pill').forEach((b, i) => {
+                    b.classList.toggle('active', i === exIdx);
+                });
+                renderTrickVisualAndSteps(trick, trickIdx, panel);
+            });
+            examplesBar.appendChild(pill);
+        });
+
+        const visualBox = document.createElement('div');
+        visualBox.className = 'trick-visual-box';
+
+        const stepsList = document.createElement('ul');
+        stepsList.className = 'trick-steps';
+
+        panel.append(header, rule, examplesBar, visualBox, stepsList);
+
+        if (trick.tip) {
+            const tip = document.createElement('div');
+            tip.className = 'trick-tip';
+            tip.textContent = `💡 ${trick.tip}`;
+            panel.appendChild(tip);
+        }
+
+        renderTrickVisualAndSteps(trick, trickIdx, panel);
+        container.appendChild(panel);
+    });
 }
 
 function startSession(mode, track, stage = null, options = {}) {
@@ -361,6 +565,16 @@ function updateAssistChips() {
     });
 }
 
+function getCurrentLessonStage() {
+    if (!session) return null;
+    if (session.mode === 'level') return session.stage;
+    if (session.mode === 'dojo') {
+        const q = session.questions[session.index];
+        return ALL_TRACKS[session.track].find(s => s.id === q?.stageId) || null;
+    }
+    return null;
+}
+
 function getMultiplicationSplit(q, stageId, flipped) {
     if (stageId === 'mult-11-12' || (!stageId && (q.a === 11 || q.a === 12))) {
         return {
@@ -382,7 +596,7 @@ function getMultiplicationSplit(q, stageId, flipped) {
         };
     }
 
-    if (stageId === 'mult-3' || (!stageId && q.hint?.includes('× 2) +'))) {
+    if (stageId === 'mult-3') {
         const threeIsA = q.a === 3;
         const other = threeIsA ? q.b : q.a;
         const splitOnRow = threeIsA ? !flipped : flipped;
@@ -446,10 +660,25 @@ function renderVisual(q) {
         return;
     }
 
+    if (q.op === '×' && (q.a === 0 || q.b === 0)) {
+        const other = q.a === 0 ? q.b : q.a;
+        const wrap = document.createElement('div');
+        wrap.className = 'practice-zero-wrap';
+        const pill = document.createElement('div');
+        pill.className = 'practice-zero-pill';
+        pill.textContent = `${other} × 0`;
+        const ray = document.createElement('span');
+        ray.className = 'practice-zero-ray';
+        ray.textContent = 'Wiped out to 0!';
+        wrap.append(pill, ray);
+        stage.appendChild(wrap);
+        return;
+    }
+
     if (q.op === '×' && q.a > 0 && q.b > 0 && q.a <= 12 && q.b <= 12) {
         const rows = session.flipped ? q.b : q.a;
         const cols = session.flipped ? q.a : q.b;
-        const stageId = session.mode === 'level' ? session.stage?.id : null;
+        const stageId = session.mode === 'level' ? session.stage?.id : (q.stageId || null);
         const split = getMultiplicationSplit(q, stageId, session.flipped);
 
         const wrap = document.createElement('div');
@@ -507,6 +736,7 @@ function renderQuestion() {
     el('progressText').textContent = `${session.index + 1} / ${total}`;
     el('progressBarFill').style.width = `${(session.index / total) * 100}%`;
     el('equationDisplay').textContent = `${q.a} ${q.op} ${q.b} = ?`;
+    el('practiceLessonBtn').hidden = !getCurrentLessonStage();
 
     const hintEl = el('hintDisplay');
     hintEl.className = 'hint-banner';
@@ -648,8 +878,10 @@ function finishSession() {
 
     const retryBtn = el('retryBtn');
     const nextBtn = el('nextLevelBtn');
+    const resultsLessonBtn = el('resultsLessonBtn');
     retryBtn.hidden = false;
     nextBtn.hidden = true;
+    resultsLessonBtn.hidden = !(session.mode === 'level' && session.stage);
 
     if (session.mode === 'dojo') {
         el('resultsIcon').textContent = '🌌';
@@ -710,7 +942,7 @@ function finishSession() {
             if (nextStage) {
                 nextBtn.hidden = false;
                 nextBtn.textContent = `Play Level ${nextStage.level} →`;
-                resultsPrimaryAction = () => startSession('level', session.track, nextStage);
+                resultsPrimaryAction = () => openStageOrLesson(session.track, nextStage);
             }
         } else {
             if (!progress.masteredStages.includes(session.stage.id)) {
@@ -747,7 +979,7 @@ function finishSession() {
             resultsRetryAction = () => startSession('jump', session.track, session.stage);
             nextBtn.hidden = false;
             nextBtn.textContent = `Play Level ${session.stage.level} →`;
-            resultsPrimaryAction = () => startSession('level', session.track, session.stage);
+            resultsPrimaryAction = () => openStageOrLesson(session.track, session.stage);
         } else {
             el('resultsIcon').textContent = '🛸';
             el('resultsTitle').textContent = 'Almost There!';
@@ -784,7 +1016,7 @@ function handleKeyInput(key) {
 }
 
 function refreshCurrentLandingView() {
-    if (activeView === 'trackView' && activeTrack) {
+    if ((activeView === 'trackView' || activeView === 'lessonView') && activeTrack) {
         renderTrackView(activeTrack);
     } else {
         renderHome();
@@ -808,7 +1040,35 @@ el('trackDojoBtn').addEventListener('click', () => {
     if (activeTrack) startSession('dojo', activeTrack);
 });
 el('nextUpPlayBtn').addEventListener('click', () => {
-    if (activeTrack && nextUpStage) startSession('level', activeTrack, nextUpStage);
+    if (activeTrack && nextUpStage) openStageOrLesson(activeTrack, nextUpStage);
+});
+el('nextUpLessonBtn').addEventListener('click', () => {
+    if (activeTrack && nextUpStage) openLesson(activeTrack, nextUpStage);
+});
+
+el('lessonBackBtn').addEventListener('click', () => {
+    if (lessonState?.fromPractice) resumePracticeFromLesson();
+    else if (activeTrack) renderTrackView(activeTrack);
+    else renderHome();
+});
+el('lessonSecondaryBtn').addEventListener('click', () => {
+    if (activeTrack) renderTrackView(activeTrack);
+    else renderHome();
+});
+el('lessonStartBtn').addEventListener('click', () => {
+    if (!lessonState) return;
+    if (lessonState.fromPractice) {
+        resumePracticeFromLesson();
+    } else {
+        startSession('level', lessonState.track, lessonState.stage);
+    }
+});
+
+el('practiceLessonBtn').addEventListener('click', () => {
+    const stage = getCurrentLessonStage();
+    if (session && stage) {
+        openLesson(session.track, stage, { fromPractice: true });
+    }
 });
 
 el('backToTrackBtn').addEventListener('click', () => {
@@ -818,6 +1078,11 @@ el('backToTrackBtn').addEventListener('click', () => {
 el('resultsBackBtn').addEventListener('click', () => {
     if (activeTrack) renderTrackView(activeTrack);
     else renderHome();
+});
+el('resultsLessonBtn').addEventListener('click', () => {
+    if (session?.mode === 'level' && session.stage) {
+        openLesson(session.track, session.stage, { fromPractice: false });
+    }
 });
 el('retryBtn').addEventListener('click', () => {
     if (resultsRetryAction) resultsRetryAction();
@@ -869,6 +1134,11 @@ window.addEventListener('keydown', e => {
     }
 
     if (profileModalOpen || settingsModalOpen) return;
+    if (!el('lessonView').hidden && lessonState?.fromPractice && e.key === 'Escape') {
+        e.preventDefault();
+        resumePracticeFromLesson();
+        return;
+    }
     if (el('practiceView').hidden || !session) return;
 
     const answerBox = el('answerBox');
