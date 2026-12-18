@@ -93,6 +93,34 @@ function countMasteredInTrack(progress, trackName) {
     return ALL_TRACKS[trackName].filter(s => progress.masteredStages.includes(s.id)).length;
 }
 
+function syncUnlockedStages(progress) {
+    let changed = false;
+    Object.values(ALL_TRACKS).forEach(stages => {
+        let highestUnlockedIdx = 0;
+        stages.forEach((s, idx) => {
+            if (progress.unlockedStages.includes(s.id) || progress.masteredStages.includes(s.id)) {
+                highestUnlockedIdx = Math.max(highestUnlockedIdx, idx);
+            }
+            if (progress.masteredStages.includes(s.id) && idx + 1 < stages.length) {
+                highestUnlockedIdx = Math.max(highestUnlockedIdx, idx + 1);
+            }
+        });
+        for (let i = 0; i <= highestUnlockedIdx; i++) {
+            const id = stages[i].id;
+            if (!progress.unlockedStages.includes(id)) {
+                progress.unlockedStages.push(id);
+                changed = true;
+            }
+        }
+    });
+    if (changed) saveStore(store);
+}
+
+function formatFact(q) {
+    if (q.op === 'half') return `Half of ${q.a}`;
+    return `${q.a} ${q.op} ${q.b}`;
+}
+
 function renderProfiles() {
     const select = el('profileSelect');
     select.innerHTML = '';
@@ -118,6 +146,7 @@ function renderProfiles() {
 function renderHome() {
     activeTrack = null;
     const progress = getActiveProgress(store);
+    syncUnlockedStages(progress);
     const totalStages = ALL_TRACKS.addition.length + ALL_TRACKS.multiplication.length;
 
     const activeProfile = store.activeId !== 'guest' ? store.profiles[store.activeId] : null;
@@ -145,6 +174,7 @@ function renderHome() {
 
 function canShowVisual(q) {
     return (
+        q.op === 'half' ||
         (q.op === '+' && q.a <= 10 && q.b <= 10) ||
         (q.op === '×' && (q.a === 0 || q.b === 0 || (q.a > 0 && q.b > 0 && q.a <= 12 && q.b <= 12)))
     );
@@ -214,6 +244,7 @@ function renderTrackView(trackName) {
     const meta = TRACK_META[trackName];
     const stages = ALL_TRACKS[trackName];
     const progress = getActiveProgress(store);
+    syncUnlockedStages(progress);
     const masteredCount = countMasteredInTrack(progress, trackName);
 
     renderProfiles();
@@ -660,6 +691,91 @@ function renderVisual(q) {
         return;
     }
 
+    if (q.op === 'half') {
+        const stageId = session.mode === 'level' ? session.stage?.id : (q.stageId || null);
+        const isTensHalf = stageId === 'mult-half-10' || (!stageId && q.a > 24);
+        const wrap = document.createElement('div');
+        wrap.className = 'practice-half-wrap';
+
+        if (isTensHalf) {
+            const tens = q.a / 10;
+            const isEven = tens % 2 === 0;
+            const wholeBars = isEven ? tens / 2 : (tens - 1) / 2;
+
+            const sides = document.createElement('div');
+            sides.className = 'half-grid-sides';
+
+            const makeHalfSide = (isKeep) => {
+                const side = document.createElement('div');
+                side.className = `half-side ${isKeep ? 'keep' : 'cut'}`;
+                const lbl = document.createElement('div');
+                lbl.className = `half-side-label ${isKeep ? 'cyan' : 'muted'}`;
+                lbl.textContent = isKeep ? 'Keep this half' : 'Cut away';
+                const row = document.createElement('div');
+                row.className = 'ten-bars-row';
+                for (let i = 0; i < wholeBars; i++) {
+                    const bar = document.createElement('span');
+                    bar.className = `ten-bar-pill${isKeep ? '' : ' dimmed'}`;
+                    bar.textContent = '10';
+                    row.appendChild(bar);
+                }
+                if (!isEven) {
+                    const five = document.createElement('span');
+                    five.className = `ten-bar-pill ${isKeep ? 'half-five' : 'dimmed'}`;
+                    five.textContent = '5';
+                    row.appendChild(five);
+                }
+                side.append(lbl, row);
+                return side;
+            };
+
+            const cut = document.createElement('div');
+            cut.className = 'half-cut-line';
+            const badge = document.createElement('span');
+            badge.className = 'cut-badge';
+            badge.textContent = '✂ Half';
+            cut.appendChild(badge);
+
+            sides.append(makeHalfSide(true), cut, makeHalfSide(false));
+            wrap.appendChild(sides);
+        } else {
+            const half = q.a / 2;
+            const split = document.createElement('div');
+            split.className = 'half-twin-split';
+
+            const makeRowBox = (isKeep) => {
+                const side = document.createElement('div');
+                side.className = `half-side ${isKeep ? 'keep' : 'cut'}`;
+                const lbl = document.createElement('div');
+                lbl.className = `half-side-label ${isKeep ? 'cyan' : 'muted'}`;
+                lbl.textContent = isKeep ? 'Keep 1 twin half' : 'Other half';
+                const grid = document.createElement('div');
+                grid.className = 'mini-array-grid compact';
+                grid.style.gridTemplateColumns = `repeat(${half}, 13px)`;
+                for (let i = 0; i < half; i++) {
+                    const dot = document.createElement('span');
+                    dot.className = `mini-dot ${isKeep ? 'cyan' : 'dimmed'}`;
+                    grid.appendChild(dot);
+                }
+                side.append(lbl, grid);
+                return side;
+            };
+
+            const cut = document.createElement('div');
+            cut.className = 'half-h-cut-line';
+            const badge = document.createElement('span');
+            badge.className = 'cut-badge';
+            badge.textContent = '✂ Half';
+            cut.appendChild(badge);
+
+            split.append(makeRowBox(true), cut, makeRowBox(false));
+            wrap.appendChild(split);
+        }
+
+        stage.appendChild(wrap);
+        return;
+    }
+
     if (q.op === '×' && (q.a === 0 || q.b === 0)) {
         const other = q.a === 0 ? q.b : q.a;
         const wrap = document.createElement('div');
@@ -735,7 +851,7 @@ function renderQuestion() {
 
     el('progressText').textContent = `${session.index + 1} / ${total}`;
     el('progressBarFill').style.width = `${(session.index / total) * 100}%`;
-    el('equationDisplay').textContent = `${q.a} ${q.op} ${q.b} = ?`;
+    el('equationDisplay').textContent = `${formatFact(q)} = ?`;
     el('practiceLessonBtn').hidden = !getCurrentLessonStage();
 
     const hintEl = el('hintDisplay');
@@ -845,7 +961,7 @@ function submitAnswer() {
     session.answered = true;
     answerBox.readOnly = true;
     answerBox.className = 'answer-box wrong';
-    el('feedbackMsg').textContent = `The answer is ${q.ans} — ${q.a} ${q.op} ${q.b} = ${q.ans} (${q.hint})`;
+    el('feedbackMsg').textContent = `The answer is ${q.ans} — ${formatFact(q)} = ${q.ans} (${q.hint})`;
     el('submitAnswerBtn').textContent =
         session.index + 1 < session.questions.length ? 'Next Question →' : 'See Results';
 }
@@ -994,7 +1110,7 @@ function finishSession() {
         el('missedList').innerHTML = '';
         session.missed.forEach(m => {
             const li = document.createElement('li');
-            li.textContent = `${m.a} ${m.op} ${m.b} = ${m.ans} — ${m.hint}`;
+            li.textContent = `${formatFact(m)} = ${m.ans} — ${m.hint}`;
             el('missedList').appendChild(li);
         });
     } else {

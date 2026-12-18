@@ -1325,6 +1325,25 @@ input[type="text"]:not(.answer-box) {
     font-weight: 800;
 }
 
+.ten-bar-pill.gold,
+.ten-bar-pill.extra-ten {
+    background: rgba(255, 209, 102, 0.18);
+    border-color: rgba(255, 209, 102, 0.55);
+    color: var(--gold);
+}
+
+.ten-bar-pill.half-five {
+    background: rgba(74, 222, 128, 0.16);
+    border-color: rgba(74, 222, 128, 0.55);
+    color: var(--green);
+}
+
+.ten-bar-pill.dimmed {
+    background: rgba(166, 184, 222, 0.08);
+    border-color: rgba(166, 184, 222, 0.25);
+    color: var(--muted);
+}
+
 /* +9 & Bridge to 10 */
 .nine-frame-row {
     display: flex;
@@ -1588,6 +1607,31 @@ input[type="text"]:not(.answer-box) {
     justify-content: center;
     padding: 6px 4px;
     border-left: 2px dashed var(--gold);
+}
+
+.half-twin-split {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.half-h-cut-line {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 0;
+    border-top: 2px dashed var(--gold);
+}
+
+.practice-half-wrap {
+    display: inline-flex;
+    justify-content: center;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(7, 13, 31, 0.72);
+    border: 1px solid var(--border);
 }
 
 .cut-badge {

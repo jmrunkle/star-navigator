@@ -1,6 +1,6 @@
 function makeFacts(op, pairs, hintFn) {
   return pairs.map(([a, b]) => {
-    const ans = op === '+' ? a + b : a * b;
+    const ans = op === '+' ? a + b : op === 'half' ? a / 2 : a * b;
     return { a, b, op, ans, hint: hintFn(a, b, ans) };
   });
 }
@@ -151,9 +151,22 @@ export const MULTIPLICATION_STAGES = [
     })
   },
   {
-    id: 'mult-10',
+    id: 'mult-halves',
     track: 'multiplication',
     level: 3,
+    title: 'Star Halves (Half of 2–24)',
+    trickName: 'Undo doubling — split an even number into two equal twin groups',
+    facts: makeFacts('half', range(1, 12).map(n => [n * 2, 2]), a => {
+      if (a <= 20) {
+        return `Split ${a} into two equal twin groups — what number doubled makes ${a}?`;
+      }
+      return `Split ${a} into 20 + ${a - 20}: half of 20 is 10, plus half of ${a - 20}`;
+    })
+  },
+  {
+    id: 'mult-10',
+    track: 'multiplication',
+    level: 4,
     title: 'Warp Ten (×10)',
     trickName: 'Slide the number left into the tens and place a 0 at the end',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[10, n], [n, 10]]), (a, b) => {
@@ -162,9 +175,26 @@ export const MULTIPLICATION_STAGES = [
     })
   },
   {
+    id: 'mult-half-10',
+    track: 'multiplication',
+    level: 5,
+    title: 'Half-Tens (Half of 10–120)',
+    trickName: 'For even tens, halve the tens digit and keep the 0; for odd tens, drop 10, halve it, and add 5',
+    facts: makeFacts('half', range(1, 12).map(n => [n * 10, 2]), a => {
+      if (a === 10) {
+        return 'Split 10 into two equal groups — what number + itself = 10?';
+      }
+      const tens = a / 10;
+      if (tens % 2 === 0) {
+        return `Even tens (${tens} tens): take half of ${tens} and put a 0 at the end`;
+      }
+      return `Odd tens: split ${a} into ${a - 10} + 10 — half of ${a - 10} is ${(a - 10) / 2}, plus half of 10 (5)`;
+    })
+  },
+  {
     id: 'mult-5',
     track: 'multiplication',
-    level: 4,
+    level: 6,
     title: 'Half-Warp (×5)',
     trickName: 'Multiply by 10 first, then cut that answer in half (5 is half of 10)',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[5, n], [n, 5]]), (a, b) => {
@@ -175,7 +205,7 @@ export const MULTIPLICATION_STAGES = [
   {
     id: 'mult-4',
     track: 'multiplication',
-    level: 5,
+    level: 7,
     title: 'Double-Double (×4)',
     trickName: 'Double the number once (×2), then double that result again (×4)',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[4, n], [n, 4]]), (a, b) => {
@@ -186,7 +216,7 @@ export const MULTIPLICATION_STAGES = [
   {
     id: 'mult-9',
     track: 'multiplication',
-    level: 6,
+    level: 8,
     title: 'The 9s Nebula (×9)',
     trickName: 'Multiply by 10 first, then subtract one group of the number',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[9, n], [n, 9]]), (a, b) => {
@@ -197,7 +227,7 @@ export const MULTIPLICATION_STAGES = [
   {
     id: 'mult-3',
     track: 'multiplication',
-    level: 7,
+    level: 9,
     title: 'Tri-Star (×3)',
     trickName: 'Double the number (×2), then add one more group',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[3, n], [n, 3]]), (a, b) => {
@@ -208,7 +238,7 @@ export const MULTIPLICATION_STAGES = [
   {
     id: 'mult-6-7-8',
     track: 'multiplication',
-    level: 8,
+    level: 10,
     title: 'Deep Core (×6, ×7, ×8)',
     trickName: 'Break into a friendly ×5 group plus the leftover groups',
     facts: makeFacts('×', [
@@ -219,7 +249,7 @@ export const MULTIPLICATION_STAGES = [
   {
     id: 'mult-11-12',
     track: 'multiplication',
-    level: 9,
+    level: 11,
     title: 'Outer Rim (×11, ×12)',
     trickName: 'Break 11 into 10 + 1 or 12 into 10 + 2, then add the two parts',
     facts: makeFacts('×', [

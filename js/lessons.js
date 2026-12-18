@@ -564,6 +564,147 @@ function renderMultTen(ex) {
   return wrap;
 }
 
+function makeTenBars(count, pillClass = '', label = '10') {
+  const row = el('div', 'ten-bars-row');
+  for (let i = 0; i < count; i++) {
+    row.appendChild(el('span', `ten-bar-pill${pillClass ? ' ' + pillClass : ''}`, label));
+  }
+  return row;
+}
+
+function renderHalfEven(ex) {
+  const a = ex.a;
+  const half = a / 2;
+  const wrap = el('div', 'visual-stack');
+
+  const flow = el('div', 'half-warp-flow');
+
+  const startCard = el('div', 'half-grid-card step-ten');
+  startCard.appendChild(el('div', 'half-stage-tag cyan', `Start: ${a}`));
+  startCard.appendChild(el('div', 'half-stage-sub', `Two equal rows of ${half}`));
+  const startBox = el('div', 'full-ten-box');
+  startBox.appendChild(makeDotGrid(2, half, 'cyan', true));
+  startCard.appendChild(startBox);
+
+  const splitCard = el('div', 'half-grid-card step-half');
+  splitCard.appendChild(el('div', 'half-stage-tag gold', `Half of ${a} = ${half}`));
+
+  const splitStack = el('div', 'half-twin-split');
+
+  const keepSide = el('div', 'half-side keep');
+  keepSide.appendChild(el('div', 'half-side-label gold', `Keep 1 twin: ${half}`));
+  keepSide.appendChild(makeDotGrid(1, half, 'gold', true));
+
+  const cutLine = el('div', 'half-h-cut-line');
+  cutLine.appendChild(el('span', 'cut-badge', '✂ Half'));
+
+  const cutSide = el('div', 'half-side cut');
+  cutSide.appendChild(el('div', 'half-side-label muted', `Other half: ${half}`));
+  cutSide.appendChild(makeDotGrid(1, half, 'dimmed', true));
+
+  splitStack.append(keepSide, cutLine, cutSide);
+  splitCard.appendChild(splitStack);
+
+  flow.append(startCard, makeFlowArrow('✂ Split in half'), splitCard);
+  wrap.appendChild(flow);
+
+  const strip = el('div', 'doubles-strip');
+  for (let i = 1; i <= 12; i++) {
+    const val = i * 2;
+    strip.appendChild(el('span', `double-chip${val === a ? ' active' : ''}`, `${val}→${i}`));
+  }
+  wrap.appendChild(strip);
+  wrap.appendChild(makeEquationBadge(`Because ${half} + ${half} = ${a}, Half of ${a} = ${half}`, 'gold'));
+  return wrap;
+}
+
+function renderHalfTenEven(ex) {
+  const a = ex.a;
+  const tens = a / 10;
+  const halfTens = tens / 2;
+  const ans = a / 2;
+  const wrap = el('div', 'visual-stack');
+
+  const flow = el('div', 'half-warp-flow');
+
+  const startCard = el('div', 'half-grid-card step-ten');
+  startCard.appendChild(el('div', 'half-stage-tag cyan', `${a} = ${tens} tens`));
+  startCard.appendChild(makeTenBars(tens));
+
+  const splitCard = el('div', 'half-grid-card step-half');
+  splitCard.appendChild(el('div', 'half-stage-tag gold', `Half of ${a} = ${ans}`));
+
+  const sides = el('div', 'half-grid-sides');
+  const keepSide = el('div', 'half-side keep');
+  keepSide.appendChild(el('div', 'half-side-label gold', `Keep ${halfTens} tens = ${ans}`));
+  keepSide.appendChild(makeTenBars(halfTens, 'gold'));
+
+  const cutLine = el('div', 'half-cut-line');
+  cutLine.appendChild(el('span', 'cut-badge', '✂ Half'));
+
+  const cutSide = el('div', 'half-side cut');
+  cutSide.appendChild(el('div', 'half-side-label muted', `Cut ${halfTens} tens`));
+  cutSide.appendChild(makeTenBars(halfTens, 'dimmed'));
+
+  sides.append(keepSide, cutLine, cutSide);
+  splitCard.appendChild(sides);
+
+  flow.append(startCard, makeFlowArrow('✂ Split bars in half'), splitCard);
+  wrap.appendChild(flow);
+  wrap.appendChild(makeEquationBadge(`Half of ${tens} is ${halfTens} → Half of ${a} is ${ans}`, 'gold'));
+  return wrap;
+}
+
+function renderHalfTenOdd(ex) {
+  const a = ex.a;
+  const lowerEven = a - 10;
+  const lowerTens = lowerEven / 10;
+  const ans = a / 2;
+  const wrap = el('div', 'visual-stack');
+
+  const flow = el('div', 'half-warp-flow');
+
+  const startCard = el('div', 'half-grid-card step-ten');
+  startCard.appendChild(el('div', 'half-stage-tag cyan', a === 10 ? 'Split 10' : `Split ${a} = ${lowerEven} + 10`));
+  const startBars = makeTenBars(lowerTens);
+  startBars.appendChild(el('span', 'ten-bar-pill extra-ten', '10'));
+  startCard.appendChild(startBars);
+
+  const splitCard = el('div', 'half-grid-card step-half');
+  splitCard.appendChild(el('div', 'half-stage-tag gold', `Half of ${a} = ${ans}`));
+
+  const sides = el('div', 'half-grid-sides');
+  const keepSide = el('div', 'half-side keep');
+  keepSide.appendChild(el('div', 'half-side-label gold', `Keep ${ans}`));
+  const keepBars = makeTenBars(lowerTens / 2, 'gold');
+  keepBars.appendChild(el('span', 'ten-bar-pill half-five', '5'));
+  keepSide.appendChild(keepBars);
+
+  const cutLine = el('div', 'half-cut-line');
+  cutLine.appendChild(el('span', 'cut-badge', '✂ Half'));
+
+  const cutSide = el('div', 'half-side cut');
+  cutSide.appendChild(el('div', 'half-side-label muted', `Cut ${ans}`));
+  const cutBars = makeTenBars(lowerTens / 2, 'dimmed');
+  cutBars.appendChild(el('span', 'ten-bar-pill dimmed', '5'));
+  cutSide.appendChild(cutBars);
+
+  sides.append(keepSide, cutLine, cutSide);
+  splitCard.appendChild(sides);
+
+  flow.append(startCard, makeFlowArrow('✂ Halve each part'), splitCard);
+  wrap.appendChild(flow);
+  wrap.appendChild(
+    makeEquationBadge(
+      a === 10
+        ? '10 splits into 5 + 5 → Half of 10 = 5'
+        : `Half of ${lowerEven} (${lowerEven / 2}) + Half of 10 (5) = ${ans}`,
+      'gold'
+    )
+  );
+  return wrap;
+}
+
 function makeDotGrid(rows, cols, dotClass, compact = false) {
   const grid = el('div', `mini-array-grid${compact ? ' compact' : ''}`);
   const size = compact ? 11 : 13;
@@ -1059,6 +1200,40 @@ export const LESSONS = {
     ]
   },
 
+  'mult-halves': {
+    summary: 'Halving is the exact opposite of doubling (×2)! When you split an even number into two equal twin groups, one group is the half.',
+    tricks: [
+      {
+        badge: 'The Trick',
+        title: 'Star Halves: Split Into Two Equal Twin Groups',
+        rule: 'Ask yourself: "What number doubled makes this number?" That twin number is the half! For 22 and 24, split off 20 first (half of 20 is 10) and add half of the ones.',
+        tip: 'Notice that every answer from Half of 2 up to Half of 24 is just 1 through 12 — the exact numbers you used in ×2!',
+        visualType: 'halfEven',
+        examples: [
+          { a: 6, b: 2, label: 'Half of 6' },
+          { a: 14, b: 2, label: 'Half of 14' },
+          { a: 18, b: 2, label: 'Half of 18' },
+          { a: 24, b: 2, label: 'Half of 24' }
+        ],
+        stepsFn: ex => {
+          const half = ex.a / 2;
+          if (ex.a > 20) {
+            return [
+              { label: 'Step 1', text: `Break ${ex.a} into 20 + ${ex.a - 20}.` },
+              { label: 'Step 2', text: `Half of 20 is 10, and half of ${ex.a - 20} is ${(ex.a - 20) / 2}.` },
+              { label: 'Answer', text: `10 + ${(ex.a - 20) / 2} = ${half}, so Half of ${ex.a} = ${half}.` }
+            ];
+          }
+          return [
+            { label: 'Step 1', text: `Arrange ${ex.a} stars into 2 equal rows.` },
+            { label: 'Step 2', text: `Think of the matching double: ${half} + ${half} = ${ex.a}.` },
+            { label: 'Answer', text: `Keep one row: Half of ${ex.a} = ${half}.` }
+          ];
+        }
+      }
+    ]
+  },
+
   'mult-10': {
     summary: 'Multiplying any whole number by 10 shifts every digit one place to the left and drops a 0 in the Ones place.',
     tricks: [
@@ -1085,8 +1260,63 @@ export const LESSONS = {
     ]
   },
 
+  'mult-half-10': {
+    summary: 'Before tackling ×5, master cutting multiples of 10 in half! Even tens split cleanly into whole 10-bars, while odd tens split one extra 10 into 5 + 5.',
+    tricks: [
+      {
+        badge: 'Trick 1',
+        title: 'Even Tens (20, 40, 60, 80, 100, 120): Halve the Tens Digit',
+        rule: 'When the number of tens is even, cut the tens digit in half using your Star Halves and keep the 0 at the end!',
+        visualType: 'halfTenEven',
+        examples: [
+          { a: 40, b: 2, label: 'Half of 40' },
+          { a: 60, b: 2, label: 'Half of 60' },
+          { a: 80, b: 2, label: 'Half of 80' },
+          { a: 120, b: 2, label: 'Half of 120' }
+        ],
+        stepsFn: ex => {
+          const tens = ex.a / 10;
+          const halfTens = tens / 2;
+          return [
+            { label: 'Step 1', text: `See ${ex.a} as ${tens} tens.` },
+            { label: 'Step 2', text: `Take half of ${tens}: ${halfTens} tens.` },
+            { label: 'Answer', text: `Keep the 0 at the end: Half of ${ex.a} = ${ex.a / 2}.` }
+          ];
+        }
+      },
+      {
+        badge: 'Trick 2',
+        title: 'Odd Tens (10, 30, 50, 70, 90, 110): Drop 10, Halve, Plus 5',
+        rule: 'When the tens digit is odd, one 10-bar sits in the middle and splits into 5 + 5! Drop down 10 to an even ten, take half of it, then add 5.',
+        tip: 'Every odd ten ends in 5 when halved: 10→5, 30→15, 50→25, 70→35, 90→45, 110→55!',
+        visualType: 'halfTenOdd',
+        examples: [
+          { a: 10, b: 2, label: 'Half of 10' },
+          { a: 30, b: 2, label: 'Half of 30' },
+          { a: 70, b: 2, label: 'Half of 70' },
+          { a: 110, b: 2, label: 'Half of 110' }
+        ],
+        stepsFn: ex => {
+          if (ex.a === 10) {
+            return [
+              { label: 'Step 1', text: 'Split one 10-bar right down the middle.' },
+              { label: 'Answer', text: '5 + 5 = 10, so Half of 10 = 5.' }
+            ];
+          }
+          const lower = ex.a - 10;
+          const lowerHalf = lower / 2;
+          return [
+            { label: 'Step 1', text: `Split ${ex.a} into ${lower} + 10.` },
+            { label: 'Step 2', text: `Take half of ${lower} (${lowerHalf}) and half of 10 (5).` },
+            { label: 'Answer', text: `${lowerHalf} + 5 = ${ex.a / 2}, so Half of ${ex.a} = ${ex.a / 2}.` }
+          ];
+        }
+      }
+    ]
+  },
+
   'mult-5': {
-    summary: 'Because 5 is exactly half of 10, multiplying by 5 is always half of multiplying by 10!',
+    summary: 'Now put Warp Ten (×10) and Half-Tens together! Since 5 is half of 10, multiply by 10 first and then cut that result in half.',
     tricks: [
       {
         badge: 'The Trick',
@@ -1317,8 +1547,14 @@ export function renderLessonVisual(visualType, example, onSelectExample, allExam
       return renderMultOne(example);
     case 'multTwo':
       return renderMultTwo(example);
+    case 'halfEven':
+      return renderHalfEven(example);
     case 'multTen':
       return renderMultTen(example);
+    case 'halfTenEven':
+      return renderHalfTenEven(example);
+    case 'halfTenOdd':
+      return renderHalfTenOdd(example);
     case 'multFive':
       return renderMultFive(example);
     case 'multFour':
