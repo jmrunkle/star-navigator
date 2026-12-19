@@ -1881,6 +1881,57 @@ input[type="text"]:not(.answer-box) {
     text-align: center;
 }
 
+.question-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.question-prompt-pane,
+.question-input-pane {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+@media (min-width: 900px) {
+    #practiceView .question-card {
+        max-width: 920px;
+        padding: 26px 28px;
+    }
+
+    .question-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) 310px;
+        gap: 28px;
+        align-items: center;
+    }
+
+    .question-prompt-pane {
+        justify-content: center;
+        min-width: 0;
+    }
+
+    .question-input-pane {
+        border-left: 1px solid var(--border);
+        padding-left: 26px;
+    }
+
+    .question-input-pane .keypad {
+        width: 100%;
+        max-width: 284px;
+    }
+
+    .question-input-pane .key {
+        padding: 13px 0;
+    }
+
+    .question-input-pane .submit-btn {
+        max-width: 284px;
+    }
+}
+
 .timed-intro-card {
     display: flex;
     flex-direction: column;
