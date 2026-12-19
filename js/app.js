@@ -12,6 +12,7 @@ import {
     buildLevelRetakeQuiz,
     buildJumpTest,
     buildDojoQuiz,
+    buildTargetedReviewQuiz,
     evaluateQuiz,
     evaluatePassOutcome,
     unlockThroughStage,
@@ -357,6 +358,10 @@ function renderTrackView(trackName) {
     el('trackTitle').textContent = meta.heading;
     el('trackProgressText').textContent = `${masteredCount} / ${stages.length} Stars`;
     el('trackDojoBtn').textContent = meta.dojoLabel;
+    const statsSummary = getTrackStatsSummary(stages, progress.factStats);
+    el('trackTargetedBtn').textContent = statsSummary.problemAreas.length > 0
+        ? `🎯 Tricky (${statsSummary.problemAreas.length})`
+        : '🎯 Tricky Review';
 
     // Highlight the next unlocked unmastered level
     nextUpStage = stages.find(
@@ -666,6 +671,11 @@ function startSession(mode, track, stage = null, options = {}) {
         title = `Jump to Level ${stage.level}`;
         badge = 'Jump Test (80%)';
         assist = 'pure';
+    } else if (mode === 'targeted') {
+        questions = buildTargetedReviewQuiz(stagesInTrack, progress.factStats, count);
+        title = `${meta.name} Tricky Review`;
+        badge = 'Targeted Review (80% Tricky)';
+        assist = 'pure';
     } else {
         questions = buildDojoQuiz(stagesInTrack, progress.stickyFacts, count);
         title = `${meta.name} Mix`;
@@ -704,7 +714,7 @@ function startSession(mode, track, stage = null, options = {}) {
     el('backToTrackBtn').textContent = `← ${meta.name}`;
     el('practiceTitle').textContent = title;
     el('practiceModeBadge').textContent = badge;
-    el('practiceAssistToggle').hidden = !(mode === 'dojo' || (mode === 'level' && passStep === 'mastered'));
+    el('practiceAssistToggle').hidden = !(mode === 'dojo' || mode === 'targeted' || (mode === 'level' && passStep === 'mastered'));
     updateAssistChips();
     el('questionTimerWrap').hidden = true;
 
@@ -743,7 +753,7 @@ function updateAssistChips() {
 function getCurrentLessonStage() {
     if (!session) return null;
     if (session.mode === 'level') return session.stage;
-    if (session.mode === 'dojo') {
+    if (session.mode === 'dojo' || session.mode === 'targeted') {
         const q = session.questions[session.index];
         return ALL_TRACKS[session.track].find(s => s.id === q?.stageId) || null;
     }
@@ -1169,6 +1179,14 @@ function finishSession() {
         retryBtn.textContent = 'Try Again';
         resultsRetryAction = () => startSession('dojo', session.track);
         if (result.passed) playLevelUp(progress.muted);
+    } else if (session.mode === 'targeted') {
+        el('resultsIcon').textContent = '🎯';
+        el('resultsTitle').textContent = 'Targeted Review Complete!';
+        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
+        el('resultsDetail').textContent = 'Great focus! Missed facts stay prioritized until you build a streak.';
+        retryBtn.textContent = 'Practice Tricky Ones Again';
+        resultsRetryAction = () => startSession('targeted', session.track);
+        if (result.passed) playLevelUp(progress.muted);
     } else if (session.mode === 'level' && session.passStep === 0) {
         const outcome = evaluatePassOutcome(0, session.outcomes);
         const currentStored = getStageStep(progress, session.stage.id);
@@ -1467,6 +1485,12 @@ el('statsTabAddition').addEventListener('click', () => renderStatsView('addition
 el('statsTabMultiplication').addEventListener('click', () => renderStatsView('multiplication'));
 el('trackDojoBtn').addEventListener('click', () => {
     if (activeTrack) startSession('dojo', activeTrack);
+});
+el('trackTargetedBtn').addEventListener('click', () => {
+    if (activeTrack) startSession('targeted', activeTrack);
+});
+el('statsTargetedBtn').addEventListener('click', () => {
+    startSession('targeted', statsTrack || activeTrack || 'addition');
 });
 el('nextUpPlayBtn').addEventListener('click', () => {
     if (activeTrack && nextUpStage) openStageOrLesson(activeTrack, nextUpStage);

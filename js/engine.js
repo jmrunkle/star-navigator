@@ -107,6 +107,133 @@ export function buildDojoQuiz(stagesInTrack, stickyFacts, count = 15) {
   return sampleQuestions(weighted, count);
 }
 
+export function buildTargetedReviewQuiz(stagesInTrack, factStats = {}, count = 15) {
+  const allFacts = stagesInTrack.flatMap(s =>
+    s.facts.map(f => ({ ...f, stageId: s.id, canonicalKey: getCanonicalFactKey(f) }))
+  );
+  if (!allFacts.length || count <= 0) return [];
+
+  const byKey = new Map();
+  for (const f of allFacts) {
+    if (!byKey.has(f.canonicalKey)) byKey.set(f.canonicalKey, []);
+    byKey.get(f.canonicalKey).push(f);
+  }
+
+  const pickOrientation = key => {
+    const variants = byKey.get(key) || [];
+    return variants[Math.floor(Math.random() * variants.length)];
+  };
+
+  const frequentlyMissed = [];
+  const highSuccess = [];
+  const other = [];
+
+  for (const key of byKey.keys()) {
+    const st = factStats[key];
+    if (st && st.wrong > 0 && (st.wrong / st.attempts >= 0.25 || st.streak < 3)) {
+      frequentlyMissed.push({
+        key,
+        missRate: st.wrong / st.attempts,
+        wrong: st.wrong,
+        streak: st.streak || 0
+      });
+    } else if (st && st.attempts > 0 && (st.wrong === 0 || st.correct / st.attempts >= 0.80)) {
+      highSuccess.push({
+        key,
+        streak: st.streak || 0,
+        accuracy: st.correct / st.attempts
+      });
+    } else {
+      other.push(key);
+    }
+  }
+
+  frequentlyMissed.sort((a, b) =>
+    b.missRate - a.missRate || b.wrong - a.wrong || a.streak - b.streak
+  );
+  highSuccess.sort((a, b) =>
+    b.streak - a.streak || b.accuracy - a.accuracy
+  );
+
+  const missedTarget = Math.round(count * 0.80);
+  const strongTarget = Math.max(1, Math.round(count * 0.10));
+  const otherTarget = Math.max(0, count - missedTarget - strongTarget);
+
+  const selected = [];
+  const usedCounts = new Map();
+  const addKey = (key, maxRepeats = Infinity) => {
+    const used = usedCounts.get(key) || 0;
+    if (used >= maxRepeats) return false;
+    usedCounts.set(key, used + 1);
+    selected.push(pickOrientation(key));
+    return true;
+  };
+
+  // Fill up to 80% from frequently missed (cap repeats at 2 per canonical fact to stay varied)
+  const missedKeys = frequentlyMissed.map(item => item.key);
+  if (missedKeys.length) {
+    let added = 0;
+    let pass = 0;
+    while (added < missedTarget && pass < 2) {
+      let progressed = false;
+      for (const k of shuffle(missedKeys)) {
+        if (added >= missedTarget) break;
+        if (addKey(k, 2)) {
+          added++;
+          progressed = true;
+        }
+      }
+      if (!progressed) break;
+      pass++;
+    }
+  }
+
+  // Fill ~10% from high-success facts
+  const strongKeys = highSuccess.map(item => item.key);
+  let strongAdded = 0;
+  for (const k of strongKeys) {
+    if (strongAdded >= strongTarget) break;
+    if (addKey(k, 1)) strongAdded++;
+  }
+
+  // Fill remaining ~10% from other (unseen / middle-ground)
+  const otherShuffled = shuffle(other);
+  let otherAdded = 0;
+  for (const k of otherShuffled) {
+    if (otherAdded >= otherTarget) break;
+    if (addKey(k, 1)) otherAdded++;
+  }
+
+  // Graceful backfill: other -> highSuccess -> frequentlyMissed -> all facts
+  const backfillPools = [
+    otherShuffled,
+    shuffle(strongKeys),
+    shuffle(missedKeys),
+    shuffle(Array.from(byKey.keys()))
+  ];
+  for (const pool of backfillPools) {
+    if (selected.length >= count) break;
+    for (const k of pool) {
+      if (selected.length >= count) break;
+      if (addKey(k, 1)) continue;
+    }
+  }
+  while (selected.length < count) {
+    const anyKey = Array.from(byKey.keys())[Math.floor(Math.random() * byKey.size)];
+    addKey(anyKey);
+  }
+
+  // Shuffle while avoiding adjacent identical canonical facts when possible
+  const out = shuffle(selected);
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].canonicalKey === out[i - 1].canonicalKey) {
+      const swapIdx = out.findIndex((item, j) => j > i && item.canonicalKey !== out[i - 1].canonicalKey);
+      if (swapIdx !== -1) [out[i], out[swapIdx]] = [out[swapIdx], out[i]];
+    }
+  }
+  return out;
+}
+
 export function evaluateQuiz(correctCount, totalCount, threshold = PASS_THRESHOLD) {
   const required = Math.ceil(totalCount * threshold);
   const percent = totalCount ? Math.round((correctCount / totalCount) * 100) : 0;
