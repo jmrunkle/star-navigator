@@ -1,5 +1,6 @@
 export const PASS_THRESHOLD = 0.80; // 80% passing score
 export const PASS2_MIN_THRESHOLD = 0.50; // 50% minimum to avoid required retake on Pass 2
+export const FACT_MASTERY_STREAK = 5; // Consecutive correct answers to master a fact
 
 const shuffle = arr => [...arr].sort(() => Math.random() - 0.5);
 
@@ -190,4 +191,117 @@ export function unlockThroughStage(progress, stagesInTrack, targetStageId, markT
   if (next && !progress.unlockedStages.includes(next.id)) {
     progress.unlockedStages.push(next.id);
   }
+}
+
+export function getCanonicalFactKey(fact) {
+  if (fact.op === '+' || fact.op === '×') {
+    const hi = Math.max(fact.a, fact.b);
+    const lo = Math.min(fact.a, fact.b);
+    return `${hi}${fact.op}${lo}`;
+  }
+  return `${fact.a}half${fact.b}`;
+}
+
+export function formatCanonicalFact(fact) {
+  if (fact.op === 'half') return `Half of ${fact.a}`;
+  const hi = Math.max(fact.a, fact.b);
+  const lo = Math.min(fact.a, fact.b);
+  return `${hi} ${fact.op} ${lo}`;
+}
+
+export function getDistinctCanonicalFacts(stagesInTrack) {
+  const seen = new Map();
+  for (const stage of stagesInTrack) {
+    for (const f of stage.facts) {
+      const key = getCanonicalFactKey(f);
+      if (!seen.has(key)) {
+        const isCommutative = f.op === '+' || f.op === '×';
+        const a = isCommutative ? Math.max(f.a, f.b) : f.a;
+        const b = isCommutative ? Math.min(f.a, f.b) : f.b;
+        seen.set(key, {
+          key,
+          a,
+          b,
+          op: f.op,
+          ans: f.ans,
+          stageId: stage.id,
+          label: formatCanonicalFact(f)
+        });
+      }
+    }
+  }
+  return Array.from(seen.values());
+}
+
+export function recordFactOutcome(progress, fact, isCorrect) {
+  if (!progress.factStats) progress.factStats = {};
+  const key = getCanonicalFactKey(fact);
+  const prev = progress.factStats[key] || {
+    attempts: 0,
+    correct: 0,
+    wrong: 0,
+    streak: 0,
+    bestStreak: 0,
+    lastResult: null,
+    lastSeen: 0
+  };
+  prev.attempts++;
+  if (isCorrect) {
+    prev.correct++;
+    prev.streak++;
+    if (prev.streak > prev.bestStreak) prev.bestStreak = prev.streak;
+    prev.lastResult = 'correct';
+  } else {
+    prev.wrong++;
+    prev.streak = 0;
+    prev.lastResult = 'wrong';
+  }
+  prev.lastSeen = Date.now();
+  progress.factStats[key] = prev;
+  return prev;
+}
+
+export function getTrackStatsSummary(stagesInTrack, factStats = {}) {
+  const distinct = getDistinctCanonicalFacts(stagesInTrack);
+  let practicedCount = 0;
+  let masteredCount = 0;
+  let totalAttempts = 0;
+  let totalCorrect = 0;
+  const problemAreas = [];
+  const strongestFacts = [];
+
+  for (const f of distinct) {
+    const st = factStats[f.key];
+    if (!st || !st.attempts) continue;
+    practicedCount++;
+    totalAttempts += st.attempts;
+    totalCorrect += st.correct;
+    const isMastered = (st.bestStreak || 0) >= FACT_MASTERY_STREAK;
+    if (isMastered) masteredCount++;
+
+    const accuracy = Math.round((st.correct / st.attempts) * 100);
+    const missRate = st.wrong / st.attempts;
+    const row = { ...f, ...st, accuracy, missRate, isMastered };
+
+    if (st.wrong > 0) problemAreas.push(row);
+    if (st.correct > 0) strongestFacts.push(row);
+  }
+
+  problemAreas.sort((a, b) =>
+    b.missRate - a.missRate || b.wrong - a.wrong || a.streak - b.streak
+  );
+  strongestFacts.sort((a, b) =>
+    b.streak - a.streak || b.accuracy - a.accuracy || b.correct - a.correct
+  );
+
+  return {
+    totalDistinct: distinct.length,
+    practicedCount,
+    masteredCount,
+    totalAttempts,
+    totalCorrect,
+    accuracyPercent: totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) : 0,
+    problemAreas,
+    strongestFacts
+  };
 }

@@ -6,6 +6,7 @@ export function createEmptyProgress() {
     unlockedStages: ['add-0-1', 'mult-0-1'],
     stageProgress: {},
     stickyFacts: {},
+    factStats: {},
     totalSolved: 0,
     streak: 0,
     muted: false,
@@ -78,6 +79,7 @@ export function getActiveProgress(store) {
     ? guestProgress
     : store.profiles[store.activeId].progress;
   if (!progress.stageProgress) progress.stageProgress = {};
+  if (!progress.factStats) progress.factStats = {};
   if (!progress.recallSeconds) progress.recallSeconds = 8;
   return progress;
 }

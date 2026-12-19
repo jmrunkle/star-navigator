@@ -16,7 +16,10 @@ import {
     evaluatePassOutcome,
     unlockThroughStage,
     getStageStep,
-    setStageStep
+    setStageStep,
+    recordFactOutcome,
+    getTrackStatsSummary,
+    FACT_MASTERY_STREAK
 } from './engine.js';
 import { playCorrect, playWrong, playLevelUp } from './audio.js';
 import { LESSONS, renderLessonVisual } from './lessons.js';
@@ -38,6 +41,8 @@ const TRACK_META = {
 
 let activeTrack = null; // 'addition' | 'multiplication' | null
 let activeView = 'homeView';
+let statsTrack = 'addition';
+let statsReturnView = 'homeView';
 let session = null; // { mode, track, stage, passStep, questions, index, correct, missed, input, assist, showHint, showVisual, attempts, missedCurrent, flipped, movedCount, answered }
 let lessonState = null; // { track, stage, fromPractice, exampleIndices }
 let nextUpStage = null;
@@ -132,6 +137,7 @@ function handleQuestionTimeout() {
         session.outcomes[session.index] = false;
         progress.streak = 0;
         progress.stickyFacts[key] = (progress.stickyFacts[key] || 0) + 1;
+        recordFactOutcome(progress, q, false);
         session.missed.push(q);
         saveStore(store);
     }
@@ -183,7 +189,7 @@ function showView(viewId) {
         stopQuestionTimer();
     }
     activeView = viewId;
-    ['homeView', 'trackView', 'lessonView', 'practiceView', 'resultsView'].forEach(id => {
+    ['homeView', 'trackView', 'lessonView', 'practiceView', 'statsView', 'resultsView'].forEach(id => {
         el(id).hidden = id !== viewId;
     });
     window.scrollTo(0, 0);
@@ -1046,6 +1052,7 @@ function submitAnswer() {
             session.correct++;
             session.outcomes[session.index] = true;
             progress.streak++;
+            recordFactOutcome(progress, q, true);
             if (progress.stickyFacts[key]) {
                 progress.stickyFacts[key] = Math.max(0, progress.stickyFacts[key] - 1);
             }
@@ -1068,6 +1075,7 @@ function submitAnswer() {
         session.outcomes[session.index] = false;
         progress.streak = 0;
         progress.stickyFacts[key] = (progress.stickyFacts[key] || 0) + 1;
+        recordFactOutcome(progress, q, false);
         session.missed.push(q);
         saveStore(store);
     }
@@ -1350,8 +1358,81 @@ function handleKeyInput(key) {
     answerBox.value = session.input;
 }
 
+function renderFactStatList(listEl, items, emptyText, isProblemList) {
+    listEl.innerHTML = '';
+    if (!items.length) {
+        const empty = document.createElement('li');
+        empty.className = 'fact-stat-empty muted';
+        empty.textContent = emptyText;
+        listEl.appendChild(empty);
+        return;
+    }
+    items.slice(0, 12).forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'fact-stat-row';
+
+        const label = document.createElement('span');
+        label.className = 'fact-stat-label';
+        label.textContent = `${item.label} = ${item.ans}`;
+
+        const pills = document.createElement('span');
+        pills.className = 'fact-stat-pills';
+
+        const accPill = document.createElement('span');
+        accPill.className = `stat-pill ${isProblemList ? 'red' : 'green'}`;
+        accPill.textContent = isProblemList
+            ? `Missed ${item.wrong}/${item.attempts}`
+            : `${item.accuracy}% (${item.correct}/${item.attempts})`;
+
+        const streakPill = document.createElement('span');
+        streakPill.className = `stat-pill ${item.isMastered ? 'gold' : 'cyan'}`;
+        streakPill.textContent = item.isMastered
+            ? `★ ${item.streak} streak (best ${item.bestStreak})`
+            : `Streak ${item.streak}/${FACT_MASTERY_STREAK}`;
+
+        pills.append(accPill, streakPill);
+        li.append(label, pills);
+        listEl.appendChild(li);
+    });
+}
+
+function renderStatsView(trackName = statsTrack || activeTrack || 'addition', fromView = null) {
+    statsTrack = trackName;
+    if (fromView) statsReturnView = fromView;
+    const progress = getActiveProgress(store);
+    const stages = ALL_TRACKS[trackName];
+    const summary = getTrackStatsSummary(stages, progress.factStats);
+
+    el('statsTabAddition').classList.toggle('active', trackName === 'addition');
+    el('statsTabMultiplication').classList.toggle('active', trackName === 'multiplication');
+    el('statsBackBtn').textContent = statsReturnView === 'trackView' && activeTrack
+        ? `← ${TRACK_META[activeTrack].name}`
+        : '← Home';
+
+    el('statsPracticed').textContent = `${summary.practicedCount} / ${summary.totalDistinct}`;
+    el('statsMasteredFacts').textContent = String(summary.masteredCount);
+    el('statsAccuracy').textContent = summary.totalAttempts ? `${summary.accuracyPercent}%` : '—';
+
+    renderFactStatList(
+        el('problemAreasList'),
+        summary.problemAreas,
+        'No missed problems yet — keep flying!',
+        true
+    );
+    renderFactStatList(
+        el('strongestFactsList'),
+        summary.strongestFacts,
+        'Practice a few questions to build your streaks!',
+        false
+    );
+
+    showView('statsView');
+}
+
 function refreshCurrentLandingView() {
-    if ((activeView === 'trackView' || activeView === 'lessonView') && activeTrack) {
+    if (activeView === 'statsView') {
+        renderStatsView(statsTrack);
+    } else if ((activeView === 'trackView' || activeView === 'lessonView') && activeTrack) {
         renderTrackView(activeTrack);
     } else {
         renderHome();
@@ -1371,6 +1452,19 @@ el('openAdditionBtn').addEventListener('click', () => renderTrackView('addition'
 el('openMultiplicationBtn').addEventListener('click', () => renderTrackView('multiplication'));
 
 el('trackBackHomeBtn').addEventListener('click', renderHome);
+el('trackStatsBtn').addEventListener('click', () => {
+    renderStatsView(activeTrack || 'addition', 'trackView');
+});
+el('openStatsBtn').addEventListener('click', () => {
+    const returnTo = activeView === 'trackView' ? 'trackView' : 'homeView';
+    renderStatsView(activeTrack || 'addition', returnTo);
+});
+el('statsBackBtn').addEventListener('click', () => {
+    if (statsReturnView === 'trackView' && activeTrack) renderTrackView(activeTrack);
+    else renderHome();
+});
+el('statsTabAddition').addEventListener('click', () => renderStatsView('addition'));
+el('statsTabMultiplication').addEventListener('click', () => renderStatsView('multiplication'));
 el('trackDojoBtn').addEventListener('click', () => {
     if (activeTrack) startSession('dojo', activeTrack);
 });

@@ -42,6 +42,12 @@
                     <select id="profileSelect"></select>
                 </label>
                 <button
+                    id="openStatsBtn"
+                    class="btn btn-ghost btn-icon"
+                    title="Stats & Problem Areas"
+                    aria-label="Stats and problem areas"
+                >📊</button>
+                <button
                     id="soundToggleBtn"
                     class="btn btn-ghost btn-icon"
                     title="Toggle sound"
@@ -169,10 +175,16 @@
                         class="track-progress-pill"
                     >0 / 9 Stars</span>
                 </div>
-                <button
-                    id="trackDojoBtn"
-                    class="btn btn-secondary"
-                >🌌 Mix Practice</button>
+                <div class="track-topbar-actions">
+                    <button
+                        id="trackStatsBtn"
+                        class="btn btn-ghost"
+                    >📊 Stats</button>
+                    <button
+                        id="trackDojoBtn"
+                        class="btn btn-secondary"
+                    >🌌 Mix Practice</button>
+                </div>
             </div>
 
             <section
@@ -466,6 +478,79 @@
                     class="btn btn-primary btn-lg submit-btn"
                 >Check Answer</button>
                 </div>
+            </section>
+        </main>
+
+        <!-- Stats Screen -->
+        <main
+            id="statsView"
+            class="view stats-view"
+            hidden
+        >
+            <div class="stats-topbar">
+                <button
+                    id="statsBackBtn"
+                    class="btn btn-ghost btn-nav"
+                >← Back</button>
+                <h2 class="track-title">📊 Pilot Stats &amp; Problem Areas</h2>
+                <div class="stats-tabs">
+                    <button
+                        type="button"
+                        id="statsTabAddition"
+                        class="chip active"
+                    >Addition</button>
+                    <button
+                        type="button"
+                        id="statsTabMultiplication"
+                        class="chip"
+                    >Multiplication</button>
+                </div>
+            </div>
+
+            <section class="stats-summary-grid">
+                <div class="stat-tile">
+                    <span class="stat-tile-label">Problems Practiced</span>
+                    <strong
+                        id="statsPracticed"
+                        class="stat-tile-value"
+                    >0 / 66</strong>
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-tile-label">Mastered (5 in a row)</span>
+                    <strong
+                        id="statsMasteredFacts"
+                        class="stat-tile-value gold"
+                    >0</strong>
+                </div>
+                <div class="stat-tile">
+                    <span class="stat-tile-label">First-Try Accuracy</span>
+                    <strong
+                        id="statsAccuracy"
+                        class="stat-tile-value cyan"
+                    >0%</strong>
+                </div>
+            </section>
+
+            <section class="stats-panel">
+                <div class="stats-panel-header">
+                    <h3>Problem Areas</h3>
+                    <div id="statsProblemActions"></div>
+                </div>
+                <p class="muted small">Order doesn’t matter — for example, 1 + 2 and 2 + 1 share one canonical stat (2 + 1).</p>
+                <ul
+                    id="problemAreasList"
+                    class="fact-stat-list"
+                ></ul>
+            </section>
+
+            <section class="stats-panel">
+                <div class="stats-panel-header">
+                    <h3>Strongest Streaks</h3>
+                </div>
+                <ul
+                    id="strongestFactsList"
+                    class="fact-stat-list"
+                ></ul>
             </section>
         </main>
 
