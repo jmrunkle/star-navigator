@@ -305,6 +305,24 @@
 
             <section class="question-card">
                 <div
+                    id="timedIntroCard"
+                    class="timed-intro-card"
+                    hidden
+                >
+                    <div class="timed-intro-icon">⏱️</div>
+                    <h2 class="timed-intro-title">Timed Recall Challenge</h2>
+                    <p
+                        id="timedIntroText"
+                        class="timed-intro-text"
+                    >You will have 8 seconds to answer each question. Running out of time counts as a wrong answer.</p>
+                    <button
+                        id="startTimedBtn"
+                        class="btn btn-primary btn-lg"
+                    >Start Timer ▶</button>
+                </div>
+
+                <div id="questionBody">
+                <div
                     class="mode-switcher"
                     id="practiceAssistToggle"
                 >
@@ -320,6 +338,23 @@
                         class="chip"
                         data-assist="pure"
                     >No Hints</button>
+                </div>
+
+                <div
+                    id="questionTimerWrap"
+                    class="timer-wrap"
+                    hidden
+                >
+                    <div class="timer-bar-track">
+                        <div
+                            id="timerBarFill"
+                            class="timer-bar-fill"
+                        ></div>
+                    </div>
+                    <span
+                        id="timerText"
+                        class="timer-text"
+                    >8.0s</span>
                 </div>
 
                 <div
@@ -430,6 +465,7 @@
                     id="submitAnswerBtn"
                     class="btn btn-primary btn-lg submit-btn"
                 >Check Answer</button>
+                </div>
             </section>
         </main>
 
@@ -530,6 +566,19 @@
                             selected
                         >15 questions (12 to pass)</option>
                         <option value="20">20 questions (16 to pass)</option>
+                    </select>
+                </div>
+
+                <div class="setting-row">
+                    <label for="recallTimeSelect">Timed Recall limit (Mastered / Mix)</label>
+                    <select id="recallTimeSelect">
+                        <option value="5">5 seconds (Turbo)</option>
+                        <option
+                            value="8"
+                            selected
+                        >8 seconds (Standard)</option>
+                        <option value="12">12 seconds (Relaxed)</option>
+                        <option value="15">15 seconds (Extra Time)</option>
                     </select>
                 </div>
 

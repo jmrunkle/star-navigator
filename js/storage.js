@@ -9,7 +9,8 @@ export function createEmptyProgress() {
     totalSolved: 0,
     streak: 0,
     muted: false,
-    questionCount: 15
+    questionCount: 15,
+    recallSeconds: 8
   };
 }
 
@@ -77,5 +78,6 @@ export function getActiveProgress(store) {
     ? guestProgress
     : store.profiles[store.activeId].progress;
   if (!progress.stageProgress) progress.stageProgress = {};
+  if (!progress.recallSeconds) progress.recallSeconds = 8;
   return progress;
 }

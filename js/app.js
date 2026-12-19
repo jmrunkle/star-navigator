@@ -44,6 +44,7 @@ let nextUpStage = null;
 let resultsPrimaryAction = null;
 let resultsRetryAction = null;
 let resultsAltAction = null;
+let questionTimerId = null;
 
 const el = id => document.getElementById(id);
 
@@ -83,7 +84,104 @@ function initStarfield() {
     tick();
 }
 
+function stopQuestionTimer() {
+    if (questionTimerId !== null) {
+        clearInterval(questionTimerId);
+        questionTimerId = null;
+    }
+}
+
+function pauseQuestionTimer() {
+    if (!session || !session.isTimed || session.timerDeadline === null) {
+        stopQuestionTimer();
+        return;
+    }
+    session.timerRemainingMs = Math.max(0, session.timerDeadline - Date.now());
+    session.timerDeadline = null;
+    stopQuestionTimer();
+}
+
+function updateTimerDisplay(remainingMs, limitMs) {
+    const fill = el('timerBarFill');
+    const txt = el('timerText');
+    const pct = limitMs > 0 ? Math.max(0, Math.min(100, (remainingMs / limitMs) * 100)) : 0;
+    const secs = Math.max(0, remainingMs) / 1000;
+    fill.style.width = `${pct}%`;
+    fill.classList.toggle('warn', secs <= 3 && secs > 1.5);
+    fill.classList.toggle('danger', secs <= 1.5);
+    txt.textContent = `${secs.toFixed(1)}s`;
+    txt.classList.toggle('warn', secs <= 3 && secs > 1.5);
+    txt.classList.toggle('danger', secs <= 1.5);
+}
+
+function handleQuestionTimeout() {
+    stopQuestionTimer();
+    if (!session || session.answered) return;
+    session.timerDeadline = null;
+    session.timerRemainingMs = 0;
+    updateTimerDisplay(0, session.timeLimitMs);
+
+    const progress = getActiveProgress(store);
+    const q = session.questions[session.index];
+    const key = `${q.a}${q.op}${q.b}`;
+    const answerBox = el('answerBox');
+
+    session.attempts++;
+    if (!session.missedCurrent) {
+        session.missedCurrent = true;
+        session.outcomes[session.index] = false;
+        progress.streak = 0;
+        progress.stickyFacts[key] = (progress.stickyFacts[key] || 0) + 1;
+        session.missed.push(q);
+        saveStore(store);
+    }
+
+    if (!session.showHint) {
+        session.showHint = true;
+        const hintEl = el('hintDisplay');
+        hintEl.textContent = `Trick: ${q.hint}`;
+        hintEl.className = 'hint-banner revealed';
+    }
+
+    playWrong(progress.muted);
+    session.answered = true;
+    answerBox.readOnly = true;
+    answerBox.className = 'answer-box wrong';
+    el('feedbackMsg').textContent = `Time’s up! The answer is ${q.ans} — ${formatFact(q)} = ${q.ans} (${q.hint})`;
+    el('submitAnswerBtn').textContent =
+        session.index + 1 < session.questions.length ? 'Next Question →' : 'See Results';
+}
+
+function startQuestionTimer(remainingMs = null) {
+    stopQuestionTimer();
+    if (!session || !session.isTimed || session.answered || session.waitingForTimerStart) {
+        el('questionTimerWrap').hidden = true;
+        return;
+    }
+    const duration = remainingMs !== null ? remainingMs : session.timeLimitMs;
+    session.timerRemainingMs = duration;
+    session.timerDeadline = Date.now() + duration;
+    el('questionTimerWrap').hidden = false;
+    updateTimerDisplay(duration, session.timeLimitMs);
+
+    questionTimerId = setInterval(() => {
+        if (!session || session.answered || el('practiceView').hidden) {
+            stopQuestionTimer();
+            return;
+        }
+        const left = Math.max(0, session.timerDeadline - Date.now());
+        session.timerRemainingMs = left;
+        updateTimerDisplay(left, session.timeLimitMs);
+        if (left <= 0) {
+            handleQuestionTimeout();
+        }
+    }, 100);
+}
+
 function showView(viewId) {
+    if (viewId !== 'practiceView') {
+        stopQuestionTimer();
+    }
     activeView = viewId;
     ['homeView', 'trackView', 'lessonView', 'practiceView', 'resultsView'].forEach(id => {
         el(id).hidden = id !== viewId;
@@ -220,9 +318,9 @@ function getStepMeta(step) {
         };
     }
     return {
-        badge: 'Fluency Replay',
-        short: 'Mastered',
-        cta: 'Play Again',
+        badge: 'Timed Recall',
+        short: 'Mastered · Timed Recall',
+        cta: '⏱ Timed Review',
         assist: 'pure',
         pips: ['done', 'done', 'done']
     };
@@ -340,7 +438,7 @@ function getLessonStartLabel(step) {
     if (step === 1) return 'Start Pass 2 (Trick Only) ▶';
     if (step === 2) return 'Start Final Test ▶';
     if (step === 'retake') return 'Start Quick Retake ▶';
-    return 'Play Again ▶';
+    return 'Start Timed Review ▶';
 }
 
 function getLessonContextBadge(step, fromPractice) {
@@ -371,6 +469,9 @@ function resumePracticeFromLesson() {
         return;
     }
     showView('practiceView');
+    if (session.isTimed && !session.answered && !session.waitingForTimerStart) {
+        startQuestionTimer(session.timerRemainingMs ?? session.timeLimitMs);
+    }
     focusAnswerBox();
 }
 
@@ -518,10 +619,21 @@ function renderLessonContent() {
     });
 }
 
+function beginTimedSession() {
+    if (!session || !session.waitingForTimerStart) return;
+    session.waitingForTimerStart = false;
+    el('timedIntroCard').hidden = true;
+    el('questionBody').hidden = false;
+    renderQuestion();
+    focusAnswerBox();
+}
+
 function startSession(mode, track, stage = null, options = {}) {
+    stopQuestionTimer();
     activeTrack = track;
     const progress = getActiveProgress(store);
     const count = Number(progress.questionCount) || 15;
+    const recallSeconds = Number(progress.recallSeconds) || 8;
     const stagesInTrack = ALL_TRACKS[track];
     const meta = TRACK_META[track];
 
@@ -551,9 +663,11 @@ function startSession(mode, track, stage = null, options = {}) {
     } else {
         questions = buildDojoQuiz(stagesInTrack, progress.stickyFacts, count);
         title = `${meta.name} Mix`;
-        badge = 'Mixed Review';
-        assist = 'guided';
+        badge = 'Timed Mix';
+        assist = 'pure';
     }
+
+    const isTimed = mode === 'dojo' || (mode === 'level' && passStep === 'mastered');
 
     session = {
         mode,
@@ -573,7 +687,12 @@ function startSession(mode, track, stage = null, options = {}) {
         missedCurrent: false,
         flipped: false,
         movedCount: 0,
-        answered: false
+        answered: false,
+        isTimed,
+        timeLimitMs: recallSeconds * 1000,
+        timerRemainingMs: null,
+        timerDeadline: null,
+        waitingForTimerStart: isTimed
     };
 
     el('backToTrackBtn').textContent = `← ${meta.name}`;
@@ -581,9 +700,25 @@ function startSession(mode, track, stage = null, options = {}) {
     el('practiceModeBadge').textContent = badge;
     el('practiceAssistToggle').hidden = !(mode === 'dojo' || (mode === 'level' && passStep === 'mastered'));
     updateAssistChips();
-    renderQuestion();
-    showView('practiceView');
-    focusAnswerBox();
+    el('questionTimerWrap').hidden = true;
+
+    if (isTimed) {
+        el('progressText').textContent = `0 / ${questions.length}`;
+        el('progressBarFill').style.width = '0%';
+        el('practiceLessonBtn').hidden = true;
+        el('timedIntroText').textContent =
+            `You will have ${recallSeconds} seconds to answer each question (${questions.length} total). If time runs out, it counts as a wrong answer. Ready?`;
+        el('timedIntroCard').hidden = false;
+        el('questionBody').hidden = true;
+        showView('practiceView');
+        el('startTimedBtn').focus({ preventScroll: true });
+    } else {
+        el('timedIntroCard').hidden = true;
+        el('questionBody').hidden = false;
+        renderQuestion();
+        showView('practiceView');
+        focusAnswerBox();
+    }
 }
 
 function focusAnswerBox() {
@@ -871,6 +1006,12 @@ function renderQuestion() {
     el('feedbackMsg').textContent = '';
     el('submitAnswerBtn').textContent = 'Check Answer';
     renderVisual(q);
+    if (session.isTimed && !session.waitingForTimerStart) {
+        startQuestionTimer();
+    } else {
+        stopQuestionTimer();
+        el('questionTimerWrap').hidden = true;
+    }
 }
 
 function triggerWrongRetry() {
@@ -896,6 +1037,7 @@ function submitAnswer() {
     const answerBox = el('answerBox');
 
     if (val === q.ans) {
+        stopQuestionTimer();
         session.answered = true;
         answerBox.readOnly = true;
         progress.totalSolved++;
@@ -963,6 +1105,7 @@ function submitAnswer() {
         return;
     }
 
+    stopQuestionTimer();
     session.answered = true;
     answerBox.readOnly = true;
     answerBox.className = 'answer-box wrong';
@@ -1259,9 +1402,12 @@ el('lessonStartBtn').addEventListener('click', () => {
 el('practiceLessonBtn').addEventListener('click', () => {
     const stage = getCurrentLessonStage();
     if (session && stage) {
+        pauseQuestionTimer();
         openLesson(session.track, stage, { fromPractice: true });
     }
 });
+
+el('startTimedBtn').addEventListener('click', beginTimedSession);
 
 el('backToTrackBtn').addEventListener('click', () => {
     if (activeTrack) renderTrackView(activeTrack);
@@ -1335,6 +1481,14 @@ window.addEventListener('keydown', e => {
         return;
     }
     if (el('practiceView').hidden || !session) return;
+
+    if (session.waitingForTimerStart) {
+        if (e.key === 'Enter' || e.code === 'NumpadEnter') {
+            e.preventDefault();
+            beginTimedSession();
+        }
+        return;
+    }
 
     const answerBox = el('answerBox');
     const inAnswerBox = e.target === answerBox;
@@ -1435,6 +1589,7 @@ el('newProfileForm').addEventListener('submit', e => {
 el('settingsBtn').addEventListener('click', () => {
     const progress = getActiveProgress(store);
     el('questionCountSelect').value = String(progress.questionCount || 15);
+    el('recallTimeSelect').value = String(progress.recallSeconds || 8);
     const isGuest = store.activeId === 'guest';
     el('settingsProfileName').textContent = isGuest
         ? 'Guest (Not Saved)'
@@ -1451,6 +1606,12 @@ el('settingsModal').addEventListener('click', e => {
 el('questionCountSelect').addEventListener('change', e => {
     const progress = getActiveProgress(store);
     progress.questionCount = Number(e.target.value);
+    saveStore(store);
+});
+
+el('recallTimeSelect').addEventListener('change', e => {
+    const progress = getActiveProgress(store);
+    progress.recallSeconds = Number(e.target.value);
     saveStore(store);
 });
 

@@ -1881,6 +1881,83 @@ input[type="text"]:not(.answer-box) {
     text-align: center;
 }
 
+.timed-intro-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 24px 12px;
+}
+
+.timed-intro-icon {
+    font-size: 3.2rem;
+    line-height: 1;
+}
+
+.timed-intro-title {
+    margin: 0;
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: var(--gold);
+}
+
+.timed-intro-text {
+    margin: 0;
+    max-width: 460px;
+    font-size: 1.05rem;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+.timer-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    max-width: 340px;
+    margin: 0 auto 12px;
+}
+
+.timer-bar-track {
+    flex: 1;
+    height: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.timer-bar-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--green));
+    transition: width 0.1s linear;
+}
+
+.timer-bar-fill.warn {
+    background: var(--gold);
+}
+
+.timer-bar-fill.danger {
+    background: var(--red);
+}
+
+.timer-text {
+    min-width: 44px;
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--cyan);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.timer-text.warn {
+    color: var(--gold);
+}
+
+.timer-text.danger {
+    color: var(--red);
+}
+
 .mode-switcher {
     display: inline-flex;
     background: rgba(7, 13, 31, 0.7);
