@@ -123,6 +123,10 @@
                             id="homeAddBar"
                         ></div>
                     </div>
+                    <div
+                        id="homeAddRewards"
+                        class="mission-rewards-line"
+                    >0 / 18 Badges</div>
                     <span class="mission-cta">Play Addition →</span>
                 </button>
 
@@ -149,6 +153,10 @@
                             id="homeMultBar"
                         ></div>
                     </div>
+                    <div
+                        id="homeMultRewards"
+                        class="mission-rewards-line"
+                    >0 / 18 Badges</div>
                     <span class="mission-cta">Play Multiplication →</span>
                 </button>
             </section>
@@ -190,6 +198,27 @@
                     >🌌 Mix Practice</button>
                 </div>
             </div>
+
+            <section
+                id="trackRewardsBanner"
+                class="rewards-strip"
+            >
+                <div class="rewards-strip-info">
+                    <span
+                        id="trackRewardsSummary"
+                        class="rewards-strip-title"
+                    >Badges: 0 / 18</span>
+                    <div
+                        id="trackRewardsEmojis"
+                        class="rewards-emoji-row"
+                    ></div>
+                </div>
+                <button
+                    type="button"
+                    id="trackRewardsBtn"
+                    class="btn btn-ghost btn-sm"
+                >View Badges</button>
+            </section>
 
             <section
                 id="nextUpBanner"
@@ -318,6 +347,14 @@
                     class="progress-bar-fill"
                 ></div>
             </div>
+
+            <div
+                id="rewardToast"
+                class="reward-toast"
+                role="status"
+                aria-live="polite"
+                hidden
+            ></div>
 
             <section class="question-card">
                 <div
@@ -537,6 +574,21 @@
 
             <section class="stats-panel">
                 <div class="stats-panel-header">
+                    <h3>Space Badge Collection</h3>
+                    <span
+                        id="statsRewardsProgress"
+                        class="track-progress-pill"
+                    >0 / 18 Badges</span>
+                </div>
+                <p class="muted small">Master a problem by answering it correctly 5 times in a row to unlock each space badge milestone.</p>
+                <div
+                    id="statsRewardsGrid"
+                    class="rewards-collection-grid"
+                ></div>
+            </section>
+
+            <section class="stats-panel">
+                <div class="stats-panel-header">
                     <h3>Problem Areas</h3>
                     <div id="statsProblemActions">
                         <button
@@ -582,6 +634,11 @@
                 <div
                     id="resultsDetail"
                     class="results-detail"
+                ></div>
+                <div
+                    id="resultsRewardsBanner"
+                    class="results-rewards"
+                    hidden
                 ></div>
                 <div
                     id="missedSection"

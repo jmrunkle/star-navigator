@@ -7,6 +7,7 @@ export function createEmptyProgress() {
     stageProgress: {},
     stickyFacts: {},
     factStats: {},
+    unlockedRewards: { addition: [], multiplication: [] },
     totalSolved: 0,
     streak: 0,
     muted: false,
@@ -80,6 +81,11 @@ export function getActiveProgress(store) {
     : store.profiles[store.activeId].progress;
   if (!progress.stageProgress) progress.stageProgress = {};
   if (!progress.factStats) progress.factStats = {};
+  if (!progress.unlockedRewards) {
+    progress.unlockedRewards = { addition: [], multiplication: [] };
+  }
+  if (!Array.isArray(progress.unlockedRewards.addition)) progress.unlockedRewards.addition = [];
+  if (!Array.isArray(progress.unlockedRewards.multiplication)) progress.unlockedRewards.multiplication = [];
   if (!progress.recallSeconds) progress.recallSeconds = 8;
   return progress;
 }

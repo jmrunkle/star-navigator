@@ -265,3 +265,14 @@ export const ALL_TRACKS = {
   addition: ADDITION_STAGES,
   multiplication: MULTIPLICATION_STAGES
 };
+
+export const REWARD_EMOJIS = {
+  addition: [
+    '🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘', '🌙',
+    '🌚', '🌛', '🌜', '🌝', '☀️', '🌞', '⭐', '🌟', '✨'
+  ],
+  multiplication: [
+    '💫', '☄️', '🌠', '🌌', '🪐', '🌍', '🌎', '🌏', '🌐',
+    '🚀', '🛸', '🛰️', '🔭', '📡', '🧑‍🚀', '👽', '👾', '🤖'
+  ]
+};

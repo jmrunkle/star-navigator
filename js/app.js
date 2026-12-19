@@ -1,4 +1,4 @@
-import { ALL_TRACKS } from './data.js';
+import { ALL_TRACKS, REWARD_EMOJIS } from './data.js';
 import {
     loadStore,
     saveStore,
@@ -20,6 +20,8 @@ import {
     setStageStep,
     recordFactOutcome,
     getTrackStatsSummary,
+    evaluateTrackRewards,
+    syncTrackRewards,
     FACT_MASTERY_STREAK
 } from './engine.js';
 import { playCorrect, playWrong, playLevelUp } from './audio.js';
@@ -51,6 +53,7 @@ let resultsPrimaryAction = null;
 let resultsRetryAction = null;
 let resultsAltAction = null;
 let questionTimerId = null;
+let rewardToastTimeoutId = null;
 
 const el = id => document.getElementById(id);
 
@@ -269,11 +272,21 @@ function renderHome() {
     const addDone = countMasteredInTrack(progress, 'addition');
     el('homeAddProgress').textContent = `${addDone} / ${addTotal} Stars`;
     el('homeAddBar').style.width = `${Math.round((addDone / addTotal) * 100)}%`;
+    const addRewards = evaluateTrackRewards('addition', ALL_TRACKS.addition, progress.factStats, REWARD_EMOJIS.addition);
+    const addRecent = addRewards.milestones.filter(m => m.unlocked).slice(-5).map(m => m.emoji).join(' ');
+    el('homeAddRewards').textContent = addRecent
+        ? `${addRewards.unlockedCount} / ${REWARD_EMOJIS.addition.length} Badges · ${addRecent}`
+        : `0 / ${REWARD_EMOJIS.addition.length} Space Badges`;
 
     const multTotal = ALL_TRACKS.multiplication.length;
     const multDone = countMasteredInTrack(progress, 'multiplication');
     el('homeMultProgress').textContent = `${multDone} / ${multTotal} Stars`;
     el('homeMultBar').style.width = `${Math.round((multDone / multTotal) * 100)}%`;
+    const multRewards = evaluateTrackRewards('multiplication', ALL_TRACKS.multiplication, progress.factStats, REWARD_EMOJIS.multiplication);
+    const multRecent = multRewards.milestones.filter(m => m.unlocked).slice(-5).map(m => m.emoji).join(' ');
+    el('homeMultRewards').textContent = multRecent
+        ? `${multRewards.unlockedCount} / ${REWARD_EMOJIS.multiplication.length} Badges · ${multRecent}`
+        : `0 / ${REWARD_EMOJIS.multiplication.length} Space Badges`;
 
     renderProfiles();
     showView('homeView');
@@ -362,6 +375,22 @@ function renderTrackView(trackName) {
     el('trackTargetedBtn').textContent = statsSummary.problemAreas.length > 0
         ? `🎯 Tricky (${statsSummary.problemAreas.length})`
         : '🎯 Tricky Review';
+
+    const rewardsInfo = evaluateTrackRewards(trackName, stages, progress.factStats, REWARD_EMOJIS[trackName]);
+    el('trackRewardsSummary').textContent = rewardsInfo.nextMilestone
+        ? `Badges: ${rewardsInfo.unlockedCount} / ${REWARD_EMOJIS[trackName].length} · Next (${rewardsInfo.nextMilestone.emoji}) at ${rewardsInfo.masteredCount}/${rewardsInfo.nextMilestone.threshold} mastered`
+        : `All ${REWARD_EMOJIS[trackName].length} Space Badges Unlocked!`;
+    const emojiRow = el('trackRewardsEmojis');
+    emojiRow.innerHTML = '';
+    rewardsInfo.milestones.forEach(m => {
+        const span = document.createElement('span');
+        span.className = `reward-badge-chip${m.unlocked ? ' unlocked' : ' locked'}`;
+        span.textContent = m.emoji;
+        span.title = m.unlocked
+            ? `Unlocked at ${m.threshold} mastered (${m.percent}%)`
+            : `Unlock at ${m.threshold} mastered (${m.percent}%)`;
+        emojiRow.appendChild(span);
+    });
 
     // Highlight the next unlocked unmastered level
     nextUpStage = stages.find(
@@ -704,6 +733,7 @@ function startSession(mode, track, stage = null, options = {}) {
         flipped: false,
         movedCount: 0,
         answered: false,
+        newlyEarnedRewards: [],
         isTimed,
         timeLimitMs: recallSeconds * 1000,
         timerRemainingMs: null,
@@ -735,6 +765,19 @@ function startSession(mode, track, stage = null, options = {}) {
         showView('practiceView');
         focusAnswerBox();
     }
+}
+
+function showRewardToast(unlockedList) {
+    if (!unlockedList.length) return;
+    const toast = el('rewardToast');
+    const emojis = unlockedList.map(m => m.emoji).join(' ');
+    const last = unlockedList[unlockedList.length - 1];
+    toast.textContent = `New Space Badge${unlockedList.length > 1 ? 's' : ''} Unlocked! ${emojis} (${last.percent}% mastered)`;
+    toast.hidden = false;
+    if (rewardToastTimeoutId) clearTimeout(rewardToastTimeoutId);
+    rewardToastTimeoutId = setTimeout(() => {
+        toast.hidden = true;
+    }, 3500);
 }
 
 function focusAnswerBox() {
@@ -1063,6 +1106,17 @@ function submitAnswer() {
             session.outcomes[session.index] = true;
             progress.streak++;
             recordFactOutcome(progress, q, true);
+            const newlyEarned = syncTrackRewards(
+                progress,
+                session.track,
+                ALL_TRACKS[session.track],
+                REWARD_EMOJIS[session.track]
+            );
+            if (newlyEarned.length > 0) {
+                session.newlyEarnedRewards.push(...newlyEarned);
+                showRewardToast(newlyEarned);
+                playLevelUp(progress.muted);
+            }
             if (progress.stickyFacts[key]) {
                 progress.stickyFacts[key] = Math.max(0, progress.stickyFacts[key] - 1);
             }
@@ -1350,6 +1404,14 @@ function finishSession() {
         }
     }
 
+    if (session.newlyEarnedRewards?.length > 0) {
+        const rewardBanner = el('resultsRewardsBanner');
+        rewardBanner.hidden = false;
+        rewardBanner.textContent = `🎉 New Space Badge${session.newlyEarnedRewards.length > 1 ? 's' : ''} Earned: ${session.newlyEarnedRewards.map(m => m.emoji).join(' ')}`;
+    } else {
+        el('resultsRewardsBanner').hidden = true;
+    }
+
     if (session.missed.length > 0) {
         el('missedSection').hidden = false;
         el('missedList').innerHTML = '';
@@ -1431,6 +1493,23 @@ function renderStatsView(trackName = statsTrack || activeTrack || 'addition', fr
     el('statsMasteredFacts').textContent = String(summary.masteredCount);
     el('statsAccuracy').textContent = summary.totalAttempts ? `${summary.accuracyPercent}%` : '—';
 
+    const rewardsInfo = evaluateTrackRewards(trackName, stages, progress.factStats, REWARD_EMOJIS[trackName]);
+    el('statsRewardsProgress').textContent = `${rewardsInfo.unlockedCount} / ${REWARD_EMOJIS[trackName].length} Badges`;
+    const grid = el('statsRewardsGrid');
+    grid.innerHTML = '';
+    rewardsInfo.milestones.forEach(m => {
+        const slot = document.createElement('div');
+        slot.className = `reward-slot${m.unlocked ? ' unlocked' : ' locked'}`;
+        const emojiEl = document.createElement('span');
+        emojiEl.className = 'reward-slot-emoji';
+        emojiEl.textContent = m.emoji;
+        const metaEl = document.createElement('span');
+        metaEl.className = 'reward-slot-meta';
+        metaEl.textContent = m.unlocked ? `${m.percent}% ✓` : `${m.threshold} facts`;
+        slot.append(emojiEl, metaEl);
+        grid.appendChild(slot);
+    });
+
     renderFactStatList(
         el('problemAreasList'),
         summary.problemAreas,
@@ -1471,6 +1550,9 @@ el('openMultiplicationBtn').addEventListener('click', () => renderTrackView('mul
 
 el('trackBackHomeBtn').addEventListener('click', renderHome);
 el('trackStatsBtn').addEventListener('click', () => {
+    renderStatsView(activeTrack || 'addition', 'trackView');
+});
+el('trackRewardsBtn').addEventListener('click', () => {
     renderStatsView(activeTrack || 'addition', 'trackView');
 });
 el('openStatsBtn').addEventListener('click', () => {

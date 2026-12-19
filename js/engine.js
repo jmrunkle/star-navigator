@@ -432,3 +432,59 @@ export function getTrackStatsSummary(stagesInTrack, factStats = {}) {
     strongestFacts
   };
 }
+
+export function evaluateTrackRewards(track, stagesInTrack, factStats = {}, emojis = []) {
+  const distinct = getDistinctCanonicalFacts(stagesInTrack);
+  const totalDistinct = distinct.length;
+  const masteredCount = distinct.filter(
+    f => (factStats[f.key]?.bestStreak || 0) >= FACT_MASTERY_STREAK
+  ).length;
+  const masteredPercent = totalDistinct ? Math.round((masteredCount / totalDistinct) * 100) : 0;
+
+  const milestones = emojis.map((emoji, idx) => {
+    const threshold = Math.ceil(((idx + 1) * totalDistinct) / emojis.length);
+    const percent = Math.round(((idx + 1) / emojis.length) * 100);
+    return {
+      index: idx,
+      emoji,
+      threshold,
+      percent,
+      unlocked: totalDistinct > 0 && masteredCount >= threshold
+    };
+  });
+
+  const unlockedCount = milestones.filter(m => m.unlocked).length;
+  const nextMilestone = milestones.find(m => !m.unlocked) || null;
+
+  return {
+    track,
+    totalDistinct,
+    masteredCount,
+    masteredPercent,
+    unlockedCount,
+    nextMilestone,
+    milestones
+  };
+}
+
+export function syncTrackRewards(progress, track, stagesInTrack, emojis = []) {
+  if (!progress.unlockedRewards) {
+    progress.unlockedRewards = { addition: [], multiplication: [] };
+  }
+  if (!Array.isArray(progress.unlockedRewards[track])) {
+    progress.unlockedRewards[track] = [];
+  }
+  const existing = new Set(progress.unlockedRewards[track]);
+  const evaluated = evaluateTrackRewards(track, stagesInTrack, progress.factStats, emojis);
+  const newlyUnlocked = [];
+
+  for (const m of evaluated.milestones) {
+    if (m.unlocked && !existing.has(m.emoji)) {
+      existing.add(m.emoji);
+      progress.unlockedRewards[track].push(m.emoji);
+      newlyUnlocked.push({ emoji: m.emoji, threshold: m.threshold, percent: m.percent });
+    }
+  }
+
+  return newlyUnlocked;
+}
