@@ -227,7 +227,7 @@ function syncUnlockedStages(progress) {
 }
 
 function formatFact(q) {
-    if (q.op === 'half') return `Half of ${q.a}`;
+    if (q.op === 'half') return `${q.a} ÷ ${q.b}`;
     return `${q.a} ${q.op} ${q.b}`;
 }
 

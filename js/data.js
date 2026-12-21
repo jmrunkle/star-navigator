@@ -154,7 +154,7 @@ export const MULTIPLICATION_STAGES = [
     id: 'mult-halves',
     track: 'multiplication',
     level: 3,
-    title: 'Star Halves (Half of 2–24)',
+    title: 'Star Halves (÷2, 2–24)',
     trickName: 'Undo doubling — split an even number into two equal twin groups',
     facts: makeFacts('half', range(1, 12).map(n => [n * 2, 2]), a => {
       if (a <= 20) {
@@ -178,7 +178,7 @@ export const MULTIPLICATION_STAGES = [
     id: 'mult-half-10',
     track: 'multiplication',
     level: 5,
-    title: 'Half-Tens (Half of 10–120)',
+    title: 'Half-Tens (÷2, 10–120)',
     trickName: 'For even tens, halve the tens digit and keep the 0; for odd tens, drop 10, halve it, and add 5',
     facts: makeFacts('half', range(1, 12).map(n => [n * 10, 2]), a => {
       if (a === 10) {

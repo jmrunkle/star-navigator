@@ -330,7 +330,7 @@ export function getCanonicalFactKey(fact) {
 }
 
 export function formatCanonicalFact(fact) {
-  if (fact.op === 'half') return `Half of ${fact.a}`;
+  if (fact.op === 'half') return `${fact.a} ÷ ${fact.b}`;
   const hi = Math.max(fact.a, fact.b);
   const lo = Math.min(fact.a, fact.b);
   return `${hi} ${fact.op} ${lo}`;

@@ -587,7 +587,7 @@ function renderHalfEven(ex) {
   startCard.appendChild(startBox);
 
   const splitCard = el('div', 'half-grid-card step-half');
-  splitCard.appendChild(el('div', 'half-stage-tag gold', `Half of ${a} = ${half}`));
+  splitCard.appendChild(el('div', 'half-stage-tag gold', `${a} ÷ 2 = ${half}`));
 
   const splitStack = el('div', 'half-twin-split');
 
@@ -614,7 +614,7 @@ function renderHalfEven(ex) {
     strip.appendChild(el('span', `double-chip${val === a ? ' active' : ''}`, `${val}→${i}`));
   }
   wrap.appendChild(strip);
-  wrap.appendChild(makeEquationBadge(`Because ${half} + ${half} = ${a}, Half of ${a} = ${half}`, 'gold'));
+  wrap.appendChild(makeEquationBadge(`Because ${half} + ${half} = ${a}, ${a} ÷ 2 = ${half}`, 'gold'));
   return wrap;
 }
 
@@ -632,7 +632,7 @@ function renderHalfTenEven(ex) {
   startCard.appendChild(makeTenBars(tens));
 
   const splitCard = el('div', 'half-grid-card step-half');
-  splitCard.appendChild(el('div', 'half-stage-tag gold', `Half of ${a} = ${ans}`));
+  splitCard.appendChild(el('div', 'half-stage-tag gold', `${a} ÷ 2 = ${ans}`));
 
   const sides = el('div', 'half-grid-sides');
   const keepSide = el('div', 'half-side keep');
@@ -651,7 +651,7 @@ function renderHalfTenEven(ex) {
 
   flow.append(startCard, makeFlowArrow('✂ Split bars in half'), splitCard);
   wrap.appendChild(flow);
-  wrap.appendChild(makeEquationBadge(`Half of ${tens} is ${halfTens} → Half of ${a} is ${ans}`, 'gold'));
+  wrap.appendChild(makeEquationBadge(`Half of ${tens} is ${halfTens} → ${a} ÷ 2 = ${ans}`, 'gold'));
   return wrap;
 }
 
@@ -671,7 +671,7 @@ function renderHalfTenOdd(ex) {
   startCard.appendChild(startBars);
 
   const splitCard = el('div', 'half-grid-card step-half');
-  splitCard.appendChild(el('div', 'half-stage-tag gold', `Half of ${a} = ${ans}`));
+  splitCard.appendChild(el('div', 'half-stage-tag gold', `${a} ÷ 2 = ${ans}`));
 
   const sides = el('div', 'half-grid-sides');
   const keepSide = el('div', 'half-side keep');
@@ -697,8 +697,8 @@ function renderHalfTenOdd(ex) {
   wrap.appendChild(
     makeEquationBadge(
       a === 10
-        ? '10 splits into 5 + 5 → Half of 10 = 5'
-        : `Half of ${lowerEven} (${lowerEven / 2}) + Half of 10 (5) = ${ans}`,
+        ? '10 splits into 5 + 5 → 10 ÷ 2 = 5'
+        : `Half of ${lowerEven} (${lowerEven / 2}) + Half of 10 (5) → ${a} ÷ 2 = ${ans}`,
       'gold'
     )
   );
@@ -1201,19 +1201,19 @@ export const LESSONS = {
   },
 
   'mult-halves': {
-    summary: 'Halving is the exact opposite of doubling (×2)! When you split an even number into two equal twin groups, one group is the half.',
+    summary: 'Dividing by 2 (÷ 2) means taking half — the exact opposite of doubling (×2)! When you split an even number into two equal twin groups, one group is your answer.',
     tricks: [
       {
         badge: 'The Trick',
         title: 'Star Halves: Split Into Two Equal Twin Groups',
         rule: 'Ask yourself: "What number doubled makes this number?" That twin number is the half! For 22 and 24, split off 20 first (half of 20 is 10) and add half of the ones.',
-        tip: 'Notice that every answer from Half of 2 up to Half of 24 is just 1 through 12 — the exact numbers you used in ×2!',
+        tip: 'Notice that every answer from 2 ÷ 2 up to 24 ÷ 2 is just 1 through 12 — the exact numbers you used in ×2!',
         visualType: 'halfEven',
         examples: [
-          { a: 6, b: 2, label: 'Half of 6' },
-          { a: 14, b: 2, label: 'Half of 14' },
-          { a: 18, b: 2, label: 'Half of 18' },
-          { a: 24, b: 2, label: 'Half of 24' }
+          { a: 6, b: 2, label: '6 ÷ 2' },
+          { a: 14, b: 2, label: '14 ÷ 2' },
+          { a: 18, b: 2, label: '18 ÷ 2' },
+          { a: 24, b: 2, label: '24 ÷ 2' }
         ],
         stepsFn: ex => {
           const half = ex.a / 2;
@@ -1221,13 +1221,13 @@ export const LESSONS = {
             return [
               { label: 'Step 1', text: `Break ${ex.a} into 20 + ${ex.a - 20}.` },
               { label: 'Step 2', text: `Half of 20 is 10, and half of ${ex.a - 20} is ${(ex.a - 20) / 2}.` },
-              { label: 'Answer', text: `10 + ${(ex.a - 20) / 2} = ${half}, so Half of ${ex.a} = ${half}.` }
+              { label: 'Answer', text: `10 + ${(ex.a - 20) / 2} = ${half}, so ${ex.a} ÷ 2 = ${half}.` }
             ];
           }
           return [
             { label: 'Step 1', text: `Arrange ${ex.a} stars into 2 equal rows.` },
             { label: 'Step 2', text: `Think of the matching double: ${half} + ${half} = ${ex.a}.` },
-            { label: 'Answer', text: `Keep one row: Half of ${ex.a} = ${half}.` }
+            { label: 'Answer', text: `Keep one row: ${ex.a} ÷ 2 = ${half}.` }
           ];
         }
       }
@@ -1269,10 +1269,10 @@ export const LESSONS = {
         rule: 'When the number of tens is even, cut the tens digit in half using your Star Halves and keep the 0 at the end!',
         visualType: 'halfTenEven',
         examples: [
-          { a: 40, b: 2, label: 'Half of 40' },
-          { a: 60, b: 2, label: 'Half of 60' },
-          { a: 80, b: 2, label: 'Half of 80' },
-          { a: 120, b: 2, label: 'Half of 120' }
+          { a: 40, b: 2, label: '40 ÷ 2' },
+          { a: 60, b: 2, label: '60 ÷ 2' },
+          { a: 80, b: 2, label: '80 ÷ 2' },
+          { a: 120, b: 2, label: '120 ÷ 2' }
         ],
         stepsFn: ex => {
           const tens = ex.a / 10;
@@ -1280,7 +1280,7 @@ export const LESSONS = {
           return [
             { label: 'Step 1', text: `See ${ex.a} as ${tens} tens.` },
             { label: 'Step 2', text: `Take half of ${tens}: ${halfTens} tens.` },
-            { label: 'Answer', text: `Keep the 0 at the end: Half of ${ex.a} = ${ex.a / 2}.` }
+            { label: 'Answer', text: `Keep the 0 at the end: ${ex.a} ÷ 2 = ${ex.a / 2}.` }
           ];
         }
       },
@@ -1291,16 +1291,16 @@ export const LESSONS = {
         tip: 'Every odd ten ends in 5 when halved: 10→5, 30→15, 50→25, 70→35, 90→45, 110→55!',
         visualType: 'halfTenOdd',
         examples: [
-          { a: 10, b: 2, label: 'Half of 10' },
-          { a: 30, b: 2, label: 'Half of 30' },
-          { a: 70, b: 2, label: 'Half of 70' },
-          { a: 110, b: 2, label: 'Half of 110' }
+          { a: 10, b: 2, label: '10 ÷ 2' },
+          { a: 30, b: 2, label: '30 ÷ 2' },
+          { a: 70, b: 2, label: '70 ÷ 2' },
+          { a: 110, b: 2, label: '110 ÷ 2' }
         ],
         stepsFn: ex => {
           if (ex.a === 10) {
             return [
               { label: 'Step 1', text: 'Split one 10-bar right down the middle.' },
-              { label: 'Answer', text: '5 + 5 = 10, so Half of 10 = 5.' }
+              { label: 'Answer', text: '5 + 5 = 10, so 10 ÷ 2 = 5.' }
             ];
           }
           const lower = ex.a - 10;
@@ -1308,7 +1308,7 @@ export const LESSONS = {
           return [
             { label: 'Step 1', text: `Split ${ex.a} into ${lower} + 10.` },
             { label: 'Step 2', text: `Take half of ${lower} (${lowerHalf}) and half of 10 (5).` },
-            { label: 'Answer', text: `${lowerHalf} + 5 = ${ex.a / 2}, so Half of ${ex.a} = ${ex.a / 2}.` }
+            { label: 'Answer', text: `${lowerHalf} + 5 = ${ex.a / 2}, so ${ex.a} ÷ 2 = ${ex.a / 2}.` }
           ];
         }
       }
