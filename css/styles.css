@@ -2594,9 +2594,37 @@ input[type="text"]:not(.answer-box) {
     }
 }
 
+.results-card.passed {
+    border-color: rgba(74, 222, 128, 0.72);
+    box-shadow: 0 0 28px rgba(74, 222, 128, 0.18);
+}
+
 .results-icon {
     font-size: 3.6rem;
     margin-bottom: 8px;
+}
+
+.results-status-badge {
+    display: inline-block;
+    padding: 8px 20px;
+    border-radius: 999px;
+    font-size: 1.05rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+}
+
+.results-status-badge.passed {
+    background: rgba(74, 222, 128, 0.18);
+    border: 2px solid var(--green);
+    color: var(--green);
+    box-shadow: 0 0 16px rgba(74, 222, 128, 0.25);
+}
+
+.results-status-badge.encourage {
+    background: rgba(255, 209, 102, 0.16);
+    border: 2px solid var(--gold);
+    color: var(--gold);
 }
 
 .results-detail {

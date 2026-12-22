@@ -1213,6 +1213,15 @@ function nextQuestion() {
     }
 }
 
+function setResultsStatus(variant, text) {
+    const badge = el('resultsStatusBadge');
+    const card = el('resultsCard');
+    badge.hidden = false;
+    badge.className = `results-status-badge ${variant}`;
+    badge.textContent = text;
+    card.classList.toggle('passed', variant === 'passed');
+}
+
 function finishSession() {
     const progress = getActiveProgress(store);
     const result = evaluateQuiz(session.correct, session.questions.length);
@@ -1237,22 +1246,43 @@ function finishSession() {
     altBtn.className = 'btn btn-secondary btn-lg';
     resultsLessonBtn.hidden = !(session.mode === 'level' && session.stage);
 
+    el('resultsStatusBadge').hidden = true;
+    el('resultsCard').classList.remove('passed');
+
     if (session.mode === 'dojo') {
-        el('resultsIcon').textContent = '🌌';
-        el('resultsTitle').textContent = 'Mix Practice Complete!';
-        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
-        el('resultsDetail').textContent = 'Tricky facts will show up more often next time to help you master them.';
-        retryBtn.textContent = 'Try Again';
+        if (result.passed) {
+            setResultsStatus('passed', '✓ YOU PASSED! 🎉');
+            el('resultsIcon').textContent = '🏆';
+            el('resultsTitle').textContent = 'You Passed the Mix Challenge!';
+            el('resultsSummary').textContent = `You got ${result.correctCount} out of ${result.totalCount} right in time (${result.percent}%)!`;
+            el('resultsDetail').textContent = 'Way to go! You answered quickly and accurately across the whole galaxy!';
+            playLevelUp(progress.muted);
+        } else {
+            setResultsStatus('encourage', 'NICE EFFORT! 💪');
+            el('resultsIcon').textContent = '🌌';
+            el('resultsTitle').textContent = 'Great Mix Practice!';
+            el('resultsSummary').textContent = `You got ${result.correctCount} out of ${result.totalCount} in time (${result.percent}%). Get ${result.required} out of ${result.totalCount} (80%) to pass!`;
+            el('resultsDetail').textContent = 'Great effort! Tricky facts will show up more often next time to help you get even faster.';
+        }
+        retryBtn.textContent = result.passed ? 'Play Mix Again' : 'Try Mix Again';
         resultsRetryAction = () => startSession('dojo', session.track);
-        if (result.passed) playLevelUp(progress.muted);
     } else if (session.mode === 'targeted') {
-        el('resultsIcon').textContent = '🎯';
-        el('resultsTitle').textContent = 'Targeted Review Complete!';
-        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
-        el('resultsDetail').textContent = 'Great focus! Missed facts stay prioritized until you build a streak.';
+        if (result.passed) {
+            setResultsStatus('passed', '✓ YOU PASSED! 🎉');
+            el('resultsIcon').textContent = '🏆';
+            el('resultsTitle').textContent = 'You Passed Tricky Review!';
+            el('resultsSummary').textContent = `You got ${result.correctCount} out of ${result.totalCount} right on the first try (${result.percent}%)!`;
+            el('resultsDetail').textContent = 'Amazing work conquering your tricky facts!';
+            playLevelUp(progress.muted);
+        } else {
+            setResultsStatus('encourage', 'NICE EFFORT! 💪');
+            el('resultsIcon').textContent = '🎯';
+            el('resultsTitle').textContent = 'Great Focus on Tricky Facts!';
+            el('resultsSummary').textContent = `You got ${result.correctCount} out of ${result.totalCount} on the first try (${result.percent}%). Get ${result.required} out of ${result.totalCount} (80%) to pass!`;
+            el('resultsDetail').textContent = 'Great persistence! Missed facts stay prioritized until you build a streak.';
+        }
         retryBtn.textContent = 'Practice Tricky Ones Again';
         resultsRetryAction = () => startSession('targeted', session.track);
-        if (result.passed) playLevelUp(progress.muted);
     } else if (session.mode === 'level' && session.passStep === 0) {
         const outcome = evaluatePassOutcome(0, session.outcomes);
         const currentStored = getStageStep(progress, session.stage.id);
@@ -1262,9 +1292,10 @@ function finishSession() {
                 saveStore(store);
             }
             playLevelUp(progress.muted);
+            setResultsStatus('passed', '✓ PASS 1 PASSED! ⭐');
             el('resultsIcon').textContent = '✨';
             el('resultsTitle').textContent = 'Pass 1 Complete!';
-            el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
+            el('resultsSummary').textContent = `You got ${result.correctCount} out of ${result.totalCount} right on the first try (${result.percent}%)!`;
             el('resultsDetail').textContent = 'Nice work with Visual + Trick! Ready for Pass 2 with Trick Only?';
             retryBtn.textContent = 'Practice Pass 1 Again';
             resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 0 });
@@ -1273,6 +1304,7 @@ function finishSession() {
             resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: 1 });
         } else if (outcome.passedSecondHalfOnly) {
             const half = outcome.secondHalf;
+            setResultsStatus('encourage', 'NICE EFFORT! 💪');
             el('resultsIcon').textContent = '💡';
             el('resultsTitle').textContent = 'Strong Finish — Review Recommended';
             el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}% overall, ${half.correctCount} / ${half.totalCount} = ${half.percent}% on the second half). Passing is ${result.required} / ${result.totalCount} (80%).`;
@@ -1291,6 +1323,7 @@ function finishSession() {
                 startSession('level', session.track, session.stage, { passStep: 1 });
             };
         } else {
+            setResultsStatus('encourage', 'NICE EFFORT! 💪');
             el('resultsIcon').textContent = '🛸';
             el('resultsTitle').textContent = 'Review & Try Pass 1 Again';
             el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%).`;
@@ -1309,9 +1342,10 @@ function finishSession() {
                 saveStore(store);
             }
             playLevelUp(progress.muted);
+            setResultsStatus('passed', '✓ PASS 2 PASSED! 🚀');
             el('resultsIcon').textContent = '🚀';
             el('resultsTitle').textContent = 'Pass 2 Complete!';
-            el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
+            el('resultsSummary').textContent = `You got ${result.correctCount} out of ${result.totalCount} right on the first try (${result.percent}%)!`;
             el('resultsDetail').textContent = nextStep === 'retake'
                 ? 'Great warm-up! Now try the shorter retake with no hints.'
                 : 'Now show what you know on the Final Pass — no visual and no trick!';
@@ -1321,6 +1355,7 @@ function finishSession() {
             nextBtn.textContent = nextStep === 'retake' ? 'Try Quick Retake →' : 'Start Final Pass (No Hints) →';
             resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: nextStep });
         } else if (outcome.canContinue) {
+            setResultsStatus('encourage', 'ALMOST THERE! 💪');
             el('resultsIcon').textContent = '💡';
             el('resultsTitle').textContent = 'Almost Ready for the Final Pass!';
             el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%).`;
@@ -1342,6 +1377,7 @@ function finishSession() {
                 startSession('level', session.track, session.stage, { passStep: nextStep });
             };
         } else {
+            setResultsStatus('encourage', 'NICE EFFORT! 💪');
             el('resultsIcon').textContent = '🛸';
             el('resultsTitle').textContent = 'Let’s Practice Pass 2 Again!';
             el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Score at least ${outcome.minResult.required} / ${result.totalCount} (50%) to move on.`;
@@ -1359,6 +1395,7 @@ function finishSession() {
             unlockThroughStage(progress, stages, session.stage.id, true);
             saveStore(store);
             playLevelUp(progress.muted);
+            setResultsStatus('passed', '✓ STAR MASTERED! 🌟');
             el('resultsIcon').textContent = '🌟';
             el('resultsTitle').textContent = 'Star Lit!';
             el('resultsDetail').textContent = `You mastered ${session.stage.title} with no hints!`;
@@ -1376,6 +1413,7 @@ function finishSession() {
                 setStageStep(progress, session.stage.id, 'retake');
                 saveStore(store);
             }
+            setResultsStatus('encourage', 'ALMOST THERE! 💪');
             el('resultsIcon').textContent = '🛸';
             el('resultsTitle').textContent = 'Almost There!';
             el('resultsDetail').textContent = 'Review the tricky ones below, then try a shorter retake without hints!';
@@ -1386,19 +1424,30 @@ function finishSession() {
             resultsPrimaryAction = () => startSession('level', session.track, session.stage, { passStep: 'retake' });
         }
     } else if (session.mode === 'level' && session.passStep === 'mastered') {
-        el('resultsIcon').textContent = '🌟';
-        el('resultsTitle').textContent = 'Fluency Replay Complete!';
-        el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%).`;
-        el('resultsDetail').textContent = `${session.stage.title} is mastered.`;
-        retryBtn.textContent = 'Try Again';
+        if (result.passed) {
+            setResultsStatus('passed', '✓ YOU PASSED! 🎉');
+            el('resultsIcon').textContent = '🏆';
+            el('resultsTitle').textContent = 'You Passed Timed Review!';
+            el('resultsSummary').textContent = `You got ${result.correctCount} out of ${result.totalCount} right in time (${result.percent}%)!`;
+            el('resultsDetail').textContent = `Super fast recall! Awesome job on ${session.stage.title}!`;
+            retryBtn.textContent = 'Play Timed Review Again';
+            playLevelUp(progress.muted);
+        } else {
+            setResultsStatus('encourage', 'NICE EFFORT! 💪');
+            el('resultsIcon').textContent = '🚀';
+            el('resultsTitle').textContent = 'Great Practice — Keep Going!';
+            el('resultsSummary').textContent = `You got ${result.correctCount} out of ${result.totalCount} in time (${result.percent}%). Get ${result.required} out of ${result.totalCount} (80%) to pass!`;
+            el('resultsDetail').textContent = 'Speed takes practice, and every try makes your brain faster!';
+            retryBtn.textContent = 'Try Timed Review Again';
+        }
         resultsRetryAction = () => startSession('level', session.track, session.stage, { passStep: 'mastered' });
-        if (result.passed) playLevelUp(progress.muted);
     } else if (session.mode === 'jump') {
         el('resultsSummary').textContent = `First-try score: ${result.correctCount} / ${result.totalCount} (${result.percent}%). Passing is ${result.required} / ${result.totalCount} (80%).`;
         if (result.passed) {
             unlockThroughStage(progress, stages, session.stage.id, false);
             saveStore(store);
             playLevelUp(progress.muted);
+            setResultsStatus('passed', '✓ JUMP PASSED! 🌟');
             el('resultsIcon').textContent = '🌟';
             el('resultsTitle').textContent = `Jumped to Level ${session.stage.level}!`;
             el('resultsDetail').textContent = `${session.stage.title} is now unlocked and earlier stars are lit.`;
@@ -1408,6 +1457,7 @@ function finishSession() {
             nextBtn.textContent = `Play Level ${session.stage.level} →`;
             resultsPrimaryAction = () => openStageOrLesson(session.track, session.stage);
         } else {
+            setResultsStatus('encourage', 'ALMOST THERE! 💪');
             el('resultsIcon').textContent = '🛸';
             el('resultsTitle').textContent = 'Almost There!';
             el('resultsDetail').textContent = 'Take a peek at the tricky ones below and try again.';
