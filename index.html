@@ -440,18 +440,26 @@
 
                 <div class="question-input-pane">
                 <div class="answer-row">
-                    <input
-                        id="answerBox"
-                        class="answer-box"
-                        type="text"
-                        inputmode="none"
-                        autocomplete="off"
-                        autocorrect="off"
-                        spellcheck="false"
-                        maxlength="4"
-                        aria-label="Your answer"
-                        placeholder="?"
-                    />
+                    <div class="answer-box-wrap">
+                        <input
+                            id="answerBox"
+                            class="answer-box"
+                            type="text"
+                            inputmode="none"
+                            autocomplete="off"
+                            autocorrect="off"
+                            spellcheck="false"
+                            maxlength="4"
+                            aria-label="Your answer"
+                            placeholder="?"
+                        />
+                        <div
+                            id="answerGhost"
+                            class="answer-ghost"
+                            aria-hidden="true"
+                            hidden
+                        ></div>
+                    </div>
                     <div
                         id="feedbackMsg"
                         class="feedback-msg"

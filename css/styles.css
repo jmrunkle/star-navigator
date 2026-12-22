@@ -2188,6 +2188,13 @@ input[type="text"]:not(.answer-box) {
     margin-bottom: 18px;
 }
 
+.answer-box-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .answer-box {
     width: 170px;
     height: 64px;
@@ -2201,6 +2208,51 @@ input[type="text"]:not(.answer-box) {
     font-size: 2.15rem;
     font-weight: 800;
     caret-color: var(--cyan);
+}
+
+.answer-box.guided-trace {
+    color: transparent;
+    caret-color: transparent;
+    border-style: dashed;
+    border-color: var(--gold);
+}
+
+.answer-ghost {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    pointer-events: none;
+    font-size: 2.05rem;
+    font-weight: 800;
+}
+
+.ghost-char {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    padding: 0 6px;
+    line-height: 1.2;
+    border-radius: 8px;
+}
+
+.ghost-char.guide {
+    border: 2px dotted rgba(255, 209, 102, 0.72);
+    color: rgba(255, 209, 102, 0.22);
+    -webkit-text-stroke: 1.5px rgba(255, 209, 102, 0.8);
+}
+
+.ghost-char.typed {
+    border: 2px solid transparent;
+    color: var(--cyan);
+}
+
+.ghost-char.mismatch {
+    border: 2px dotted rgba(251, 113, 133, 0.75);
+    color: var(--red);
 }
 
 .answer-box::placeholder {

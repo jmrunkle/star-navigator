@@ -740,6 +740,7 @@ function startSession(mode, track, stage = null, options = {}) {
         attempts: 0,
         missedCurrent: false,
         timedOutCurrent: false,
+        guidedTypeAnswer: false,
         flipped: false,
         movedCount: 0,
         answered: false,
@@ -1054,6 +1055,7 @@ function renderQuestion() {
     session.attempts = 0;
     session.missedCurrent = false;
     session.timedOutCurrent = false;
+    session.guidedTypeAnswer = false;
     session.showHint = session.assist === 'guided' || session.assist === 'hint';
     session.showVisual = session.assist === 'guided';
 
@@ -1073,6 +1075,7 @@ function renderQuestion() {
     answerBox.value = session.input;
     answerBox.readOnly = false;
     answerBox.className = 'answer-box';
+    updateAnswerGhost();
     el('feedbackMsg').textContent = '';
     el('submitAnswerBtn').textContent = 'Check Answer';
     renderVisual(q);
@@ -1082,6 +1085,42 @@ function renderQuestion() {
         stopQuestionTimer();
         el('questionTimerWrap').hidden = true;
     }
+}
+
+function updateAnswerGhost() {
+    const ghost = el('answerGhost');
+    const answerBox = el('answerBox');
+    if (!ghost || !answerBox) return;
+    if (!session || !session.guidedTypeAnswer) {
+        ghost.hidden = true;
+        ghost.innerHTML = '';
+        answerBox.classList.remove('guided-trace');
+        answerBox.placeholder = '?';
+        return;
+    }
+
+    const q = session.questions[session.index];
+    const target = String(q.ans);
+    const typed = session.input || '';
+    const slotCount = Math.max(target.length, typed.length);
+
+    ghost.innerHTML = '';
+    for (let i = 0; i < slotCount; i++) {
+        const span = document.createElement('span');
+        if (i < typed.length) {
+            const matches = i < target.length && typed[i] === target[i];
+            span.className = `ghost-char ${matches ? 'typed' : 'mismatch'}`;
+            span.textContent = typed[i];
+        } else {
+            span.className = 'ghost-char guide';
+            span.textContent = target[i];
+        }
+        ghost.appendChild(span);
+    }
+
+    ghost.hidden = false;
+    answerBox.classList.add('guided-trace');
+    answerBox.placeholder = '';
 }
 
 function triggerWrongRetry() {
@@ -1132,6 +1171,10 @@ function submitAnswer() {
                 progress.stickyFacts[key] = Math.max(0, progress.stickyFacts[key] - 1);
             }
             el('feedbackMsg').textContent = 'Spot on! ✦';
+        } else if (session.guidedTypeAnswer) {
+            session.guidedTypeAnswer = false;
+            updateAnswerGhost();
+            el('feedbackMsg').textContent = `Good job typing ${q.ans}! (${formatFact(q)} = ${q.ans}) ⭐`;
         } else {
             el('feedbackMsg').textContent = `${pickEffortPraise(session.timedOutCurrent)} (${formatFact(q)} = ${q.ans})`;
         }
@@ -1188,13 +1231,24 @@ function submitAnswer() {
         return;
     }
 
+    if (session.guidedTypeAnswer) {
+        session.input = '';
+        answerBox.value = '';
+        updateAnswerGhost();
+        el('feedbackMsg').textContent = `Almost! Type ${q.ans} in the box to continue.`;
+        triggerWrongRetry();
+        return;
+    }
+
     stopQuestionTimer();
-    session.answered = true;
-    answerBox.readOnly = true;
-    answerBox.className = 'answer-box wrong';
-    el('feedbackMsg').textContent = `Great effort trying this one! ${formatFact(q)} = ${q.ans} — you’ll get it next time!`;
-    el('submitAnswerBtn').textContent =
-        session.index + 1 < session.questions.length ? 'Next Question →' : 'See Results';
+    session.guidedTypeAnswer = true;
+    session.input = '';
+    answerBox.value = '';
+    answerBox.readOnly = false;
+    answerBox.className = 'answer-box';
+    updateAnswerGhost();
+    el('feedbackMsg').textContent = `Nice try! The correct answer was ${q.ans}. Type ${q.ans}.`;
+    triggerWrongRetry();
 }
 
 function nextQuestion() {
@@ -1203,6 +1257,7 @@ function nextQuestion() {
     session.flipped = false;
     session.movedCount = 0;
     session.timedOutCurrent = false;
+    session.guidedTypeAnswer = false;
     session.answered = false;
 
     if (session.index >= session.questions.length) {
@@ -1498,6 +1553,7 @@ function handleKeyInput(key) {
     const answerBox = el('answerBox');
     answerBox.classList.remove('wrong-retry');
     answerBox.value = session.input;
+    updateAnswerGhost();
 }
 
 function renderFactStatList(listEl, items, emptyText, isProblemList) {
@@ -1710,6 +1766,7 @@ el('answerBox').addEventListener('input', e => {
     session.input = cleaned;
     e.target.value = cleaned;
     e.target.classList.remove('wrong-retry');
+    updateAnswerGhost();
 });
 
 function getTypedDigit(e) {
