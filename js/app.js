@@ -123,19 +123,32 @@ function updateTimerDisplay(remainingMs, limitMs) {
     txt.classList.toggle('danger', secs <= 1.5);
 }
 
+function pickEffortPraise(wasTimedOut) {
+    const pool = wasTimedOut
+        ? [
+            'Awesome persistence! You worked it out! ⭐',
+            'Way to stick with it — you got the right answer! ✨'
+        ]
+        : [
+            'Great effort — you stuck with it and got it! ⭐',
+            'Nice persistence! You figured it out! 🌟',
+            'Way to keep trying — you nailed it! ✨'
+        ];
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
 function handleQuestionTimeout() {
     stopQuestionTimer();
     if (!session || session.answered) return;
     session.timerDeadline = null;
     session.timerRemainingMs = 0;
+    session.timedOutCurrent = true;
     updateTimerDisplay(0, session.timeLimitMs);
 
     const progress = getActiveProgress(store);
     const q = session.questions[session.index];
     const key = `${q.a}${q.op}${q.b}`;
-    const answerBox = el('answerBox');
 
-    session.attempts++;
     if (!session.missedCurrent) {
         session.missedCurrent = true;
         session.outcomes[session.index] = false;
@@ -154,17 +167,13 @@ function handleQuestionTimeout() {
     }
 
     playWrong(progress.muted);
-    session.answered = true;
-    answerBox.readOnly = true;
-    answerBox.className = 'answer-box wrong';
-    el('feedbackMsg').textContent = `Time’s up! The answer is ${q.ans} — ${formatFact(q)} = ${q.ans} (${q.hint})`;
-    el('submitAnswerBtn').textContent =
-        session.index + 1 < session.questions.length ? 'Next Question →' : 'See Results';
+    el('feedbackMsg').textContent = 'Time’s up — good try! Take your time and type the answer using the trick.';
+    triggerWrongRetry();
 }
 
 function startQuestionTimer(remainingMs = null) {
     stopQuestionTimer();
-    if (!session || !session.isTimed || session.answered || session.waitingForTimerStart) {
+    if (!session || !session.isTimed || session.answered || session.waitingForTimerStart || session.timedOutCurrent) {
         el('questionTimerWrap').hidden = true;
         return;
     }
@@ -509,7 +518,7 @@ function resumePracticeFromLesson() {
         return;
     }
     showView('practiceView');
-    if (session.isTimed && !session.answered && !session.waitingForTimerStart) {
+    if (session.isTimed && !session.answered && !session.waitingForTimerStart && !session.timedOutCurrent) {
         startQuestionTimer(session.timerRemainingMs ?? session.timeLimitMs);
     }
     focusAnswerBox();
@@ -730,6 +739,7 @@ function startSession(mode, track, stage = null, options = {}) {
         showVisual: assist === 'guided',
         attempts: 0,
         missedCurrent: false,
+        timedOutCurrent: false,
         flipped: false,
         movedCount: 0,
         answered: false,
@@ -1043,6 +1053,7 @@ function renderQuestion() {
 
     session.attempts = 0;
     session.missedCurrent = false;
+    session.timedOutCurrent = false;
     session.showHint = session.assist === 'guided' || session.assist === 'hint';
     session.showVisual = session.assist === 'guided';
 
@@ -1122,7 +1133,7 @@ function submitAnswer() {
             }
             el('feedbackMsg').textContent = 'Spot on! ✦';
         } else {
-            el('feedbackMsg').textContent = 'You got it! ✦';
+            el('feedbackMsg').textContent = `${pickEffortPraise(session.timedOutCurrent)} (${formatFact(q)} = ${q.ans})`;
         }
 
         answerBox.className = 'answer-box correct';
@@ -1153,7 +1164,7 @@ function submitAnswer() {
         const hintEl = el('hintDisplay');
         hintEl.textContent = `Trick: ${q.hint}`;
         hintEl.className = 'hint-banner revealed';
-        el('feedbackMsg').textContent = 'Not quite — try again using the trick!';
+        el('feedbackMsg').textContent = 'Good try! Use the trick and try again.';
         triggerWrongRetry();
         return;
     }
@@ -1164,7 +1175,7 @@ function submitAnswer() {
         session.showVisual = true;
         renderVisual(q);
         el('visualStage').className = 'visual-stage revealed';
-        el('feedbackMsg').textContent = 'Try one more time with the picture!';
+        el('feedbackMsg').textContent = 'Nice effort! Check the picture and try one more time.';
         triggerWrongRetry();
         return;
     }
@@ -1172,7 +1183,7 @@ function submitAnswer() {
     if (session.attempts === 1 && session.assist === 'guided') {
         session.input = '';
         answerBox.value = '';
-        el('feedbackMsg').textContent = 'Not quite — check the picture and try again!';
+        el('feedbackMsg').textContent = 'Good effort! Check the picture and try again.';
         triggerWrongRetry();
         return;
     }
@@ -1181,7 +1192,7 @@ function submitAnswer() {
     session.answered = true;
     answerBox.readOnly = true;
     answerBox.className = 'answer-box wrong';
-    el('feedbackMsg').textContent = `The answer is ${q.ans} — ${formatFact(q)} = ${q.ans} (${q.hint})`;
+    el('feedbackMsg').textContent = `Great effort trying this one! ${formatFact(q)} = ${q.ans} — you’ll get it next time!`;
     el('submitAnswerBtn').textContent =
         session.index + 1 < session.questions.length ? 'Next Question →' : 'See Results';
 }
@@ -1191,6 +1202,7 @@ function nextQuestion() {
     session.input = '';
     session.flipped = false;
     session.movedCount = 0;
+    session.timedOutCurrent = false;
     session.answered = false;
 
     if (session.index >= session.questions.length) {
