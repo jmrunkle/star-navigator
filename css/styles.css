@@ -2697,6 +2697,38 @@ input[type="text"]:not(.answer-box) {
     margin-top: 8px;
 }
 
+/* Subtle App Hub Footer Link */
+.hub-footer {
+    margin-top: 12px;
+    padding: 12px 0 4px;
+    text-align: center;
+}
+
+.hub-back-link {
+    display: inline-block;
+    padding: 6px 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+    opacity: 0.65;
+    border-radius: 10px;
+    transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.hub-back-link:hover,
+.hub-back-link:focus-visible {
+    opacity: 1;
+    color: var(--cyan);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.hub-back-link:focus-visible {
+    outline: 3px solid var(--cyan);
+    outline-offset: 2px;
+}
+
 [hidden] {
     display: none !important;
 }
