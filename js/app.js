@@ -18,6 +18,7 @@ import {
     unlockThroughStage,
     getStageStep,
     setStageStep,
+    getExposedStages,
     recordFactOutcome,
     getTrackStatsSummary,
     evaluateTrackRewards,
@@ -380,7 +381,8 @@ function renderTrackView(trackName) {
     el('trackTitle').textContent = meta.heading;
     el('trackProgressText').textContent = `${masteredCount} / ${stages.length} Stars`;
     el('trackDojoBtn').textContent = meta.dojoLabel;
-    const statsSummary = getTrackStatsSummary(stages, progress.factStats);
+    const exposedStages = getExposedStages(stages, progress);
+    const statsSummary = getTrackStatsSummary(exposedStages, progress.factStats);
     el('trackTargetedBtn').textContent = statsSummary.problemAreas.length > 0
         ? `🎯 Tricky (${statsSummary.problemAreas.length})`
         : '🎯 Tricky Review';
@@ -710,7 +712,8 @@ function startSession(mode, track, stage = null, options = {}) {
         badge = 'Jump Test (80%)';
         assist = 'pure';
     } else if (mode === 'targeted') {
-        questions = buildTargetedReviewQuiz(stagesInTrack, progress.factStats, count);
+        const exposedStages = getExposedStages(stagesInTrack, progress);
+        questions = buildTargetedReviewQuiz(exposedStages, progress.factStats, count);
         title = `${meta.name} Tricky Review`;
         badge = 'Targeted Review (80% Tricky)';
         assist = 'pure';

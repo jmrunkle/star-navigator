@@ -79,6 +79,12 @@ export function setStageStep(progress, stageId, step) {
   progress.stageProgress[stageId] = step;
 }
 
+export function getExposedStages(stagesInTrack, progress) {
+  const exposed = stagesInTrack.filter(s => getStageStep(progress, s.id) !== 0);
+  if (exposed.length > 0) return exposed;
+  return stagesInTrack.length > 0 ? [stagesInTrack[0]] : [];
+}
+
 export function buildJumpTest(stagesInTrack, targetStageId, totalQuestions = 15) {
   const targetIdx = stagesInTrack.findIndex(s => s.id === targetStageId);
   if (targetIdx === -1) return [];
