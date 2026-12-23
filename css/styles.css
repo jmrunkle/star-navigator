@@ -2424,6 +2424,43 @@ input[type="text"]:not(.answer-box) {
     animation: scaffoldReveal 0.25s ease;
 }
 
+.timed-coach-banner {
+    max-width: 640px;
+    margin: 0 auto 14px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: rgba(79, 140, 255, 0.14);
+    border: 1.5px solid rgba(92, 225, 230, 0.55);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    animation: scaffoldReveal 0.25s ease;
+}
+
+.timed-coach-text {
+    margin: 0;
+    flex: 1 1 260px;
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.timed-coach-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+@media (min-width: 900px) {
+    .timed-coach-banner,
+    .reward-toast {
+        max-width: 920px;
+    }
+}
+
 .results-rewards {
     margin: 12px 0;
     padding: 12px 16px;

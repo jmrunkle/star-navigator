@@ -1,6 +1,20 @@
 export const PASS_THRESHOLD = 0.80; // 80% passing score
 export const PASS2_MIN_THRESHOLD = 0.50; // 50% minimum to avoid required retake on Pass 2
 export const FACT_MASTERY_STREAK = 5; // Consecutive correct answers to master a fact
+export const RECALL_TIME_OPTIONS = [5, 8, 12, 15];
+export const TIMED_STRUGGLE_STREAK = 5;
+
+export function getTimedStruggleRecommendation(currentSeconds, mode) {
+  const nextSeconds = RECALL_TIME_OPTIONS.find(s => s > currentSeconds) ?? null;
+  if (nextSeconds !== null) {
+    return { action: 'increase_timer', currentSeconds, nextSeconds };
+  }
+  return {
+    action: mode === 'level' ? 'redo_pass3' : 'practice_untimed',
+    currentSeconds,
+    nextSeconds: null
+  };
+}
 
 const shuffle = arr => [...arr].sort(() => Math.random() - 0.5);
 

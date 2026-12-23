@@ -23,6 +23,8 @@ import {
     getTrackStatsSummary,
     evaluateTrackRewards,
     syncTrackRewards,
+    getTimedStruggleRecommendation,
+    TIMED_STRUGGLE_STREAK,
     FACT_MASTERY_STREAK
 } from './engine.js';
 import { playCorrect, playWrong, playLevelUp } from './audio.js';
@@ -55,6 +57,7 @@ let resultsRetryAction = null;
 let resultsAltAction = null;
 let questionTimerId = null;
 let rewardToastTimeoutId = null;
+let timedCoachAction = null;
 
 const el = id => document.getElementById(id);
 
@@ -138,6 +141,53 @@ function pickEffortPraise(wasTimedOut) {
     return pool[Math.floor(Math.random() * pool.length)];
 }
 
+function showTimedCoachBanner() {
+    if (!session || !session.isTimed || session.coachDismissed) return;
+    const currentSeconds = Math.round(session.timeLimitMs / 1000);
+    const rec = getTimedStruggleRecommendation(currentSeconds, session.mode);
+    const banner = el('timedCoachBanner');
+    const text = el('timedCoachText');
+    const actionBtn = el('timedCoachActionBtn');
+
+    if (rec.action === 'increase_timer') {
+        text.textContent = `This pace feels a bit fast — great effort! Try bumping the timer from ${rec.currentSeconds}s to ${rec.nextSeconds}s.`;
+        actionBtn.textContent = `⏱ Use ${rec.nextSeconds}s Timer`;
+        timedCoachAction = () => {
+            const progress = getActiveProgress(store);
+            progress.recallSeconds = rec.nextSeconds;
+            saveStore(store);
+            session.timeLimitMs = rec.nextSeconds * 1000;
+            session.consecutiveTimedMisses = 0;
+            banner.hidden = true;
+            if (!session.answered && !session.timedOutCurrent && !session.waitingForTimerStart) {
+                startQuestionTimer(session.timeLimitMs);
+            }
+            focusAnswerBox();
+        };
+    } else if (rec.action === 'redo_pass3') {
+        text.textContent = 'You’re already on the longest timer (15s) — nice persistence! We recommend redoing Pass 3 without a timer to build comfort first.';
+        actionBtn.textContent = '📝 Redo Pass 3 (No Timer)';
+        timedCoachAction = () => startSession('level', session.track, session.stage, { passStep: 2 });
+    } else {
+        text.textContent = 'You’re already on the longest timer (15s) — nice persistence! Try Untimed Tricky Review to practice without a clock.';
+        actionBtn.textContent = '🎯 Untimed Tricky Review';
+        timedCoachAction = () => startSession('targeted', session.track);
+    }
+
+    banner.hidden = false;
+}
+
+function recordTimedMissIfNeeded() {
+    if (!session || !session.isTimed) return;
+    session.consecutiveTimedMisses++;
+    if (session.consecutiveTimedMisses > session.maxConsecutiveTimedMisses) {
+        session.maxConsecutiveTimedMisses = session.consecutiveTimedMisses;
+    }
+    if (session.consecutiveTimedMisses >= TIMED_STRUGGLE_STREAK && !session.coachDismissed) {
+        showTimedCoachBanner();
+    }
+}
+
 function handleQuestionTimeout() {
     stopQuestionTimer();
     if (!session || session.answered) return;
@@ -158,6 +208,7 @@ function handleQuestionTimeout() {
         recordFactOutcome(progress, q, false);
         session.missed.push(q);
         saveStore(store);
+        recordTimedMissIfNeeded();
     }
 
     if (!session.showHint) {
@@ -752,8 +803,14 @@ function startSession(mode, track, stage = null, options = {}) {
         timeLimitMs: recallSeconds * 1000,
         timerRemainingMs: null,
         timerDeadline: null,
-        waitingForTimerStart: isTimed
+        waitingForTimerStart: isTimed,
+        consecutiveTimedMisses: 0,
+        maxConsecutiveTimedMisses: 0,
+        coachDismissed: false
     };
+
+    el('timedCoachBanner').hidden = true;
+    timedCoachAction = null;
 
     el('backToTrackBtn').textContent = `← ${meta.name}`;
     el('practiceTitle').textContent = title;
@@ -1157,6 +1214,8 @@ function submitAnswer() {
         if (!session.missedCurrent) {
             session.correct++;
             session.outcomes[session.index] = true;
+            session.consecutiveTimedMisses = 0;
+            el('timedCoachBanner').hidden = true;
             progress.streak++;
             recordFactOutcome(progress, q, true);
             const newlyEarned = syncTrackRewards(
@@ -1199,6 +1258,7 @@ function submitAnswer() {
         recordFactOutcome(progress, q, false);
         session.missed.push(q);
         saveStore(store);
+        recordTimedMissIfNeeded();
     }
 
     playWrong(progress.muted);
@@ -1524,6 +1584,29 @@ function finishSession() {
         }
     }
 
+    if (!result.passed && session.isTimed && session.maxConsecutiveTimedMisses >= TIMED_STRUGGLE_STREAK) {
+        const rec = getTimedStruggleRecommendation(Math.round(session.timeLimitMs / 1000), session.mode);
+        altBtn.hidden = false;
+        altBtn.className = 'btn btn-primary btn-lg';
+        if (rec.action === 'increase_timer') {
+            el('resultsDetail').textContent += ` Tip: Try increasing your timer from ${rec.currentSeconds}s to ${rec.nextSeconds}s for a steadier pace.`;
+            altBtn.textContent = `⏱ Use ${rec.nextSeconds}s & Retry`;
+            resultsAltAction = () => {
+                progress.recallSeconds = rec.nextSeconds;
+                saveStore(store);
+                if (resultsRetryAction) resultsRetryAction();
+            };
+        } else if (rec.action === 'redo_pass3') {
+            el('resultsDetail').textContent += ' Tip: Try redoing Pass 3 without a timer first to build comfort!';
+            altBtn.textContent = '📝 Redo Pass 3 (No Timer)';
+            resultsAltAction = () => startSession('level', session.track, session.stage, { passStep: 2 });
+        } else {
+            el('resultsDetail').textContent += ' Tip: Try Untimed Tricky Review to practice without a clock!';
+            altBtn.textContent = '🎯 Try Untimed Tricky Review';
+            resultsAltAction = () => startSession('targeted', session.track);
+        }
+    }
+
     if (session.newlyEarnedRewards?.length > 0) {
         const rewardBanner = el('resultsRewardsBanner');
         rewardBanner.hidden = false;
@@ -1729,6 +1812,14 @@ el('practiceLessonBtn').addEventListener('click', () => {
 });
 
 el('startTimedBtn').addEventListener('click', beginTimedSession);
+el('timedCoachActionBtn').addEventListener('click', () => {
+    if (timedCoachAction) timedCoachAction();
+});
+el('timedCoachDismissBtn').addEventListener('click', () => {
+    if (session) session.coachDismissed = true;
+    el('timedCoachBanner').hidden = true;
+    focusAnswerBox();
+});
 
 el('backToTrackBtn').addEventListener('click', () => {
     if (activeTrack) renderTrackView(activeTrack);
