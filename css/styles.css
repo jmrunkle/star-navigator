@@ -2816,7 +2816,7 @@ input[type="text"]:not(.answer-box) {
 
 /* Subtle App Hub Footer Link */
 .hub-footer {
-    margin-top: 12px;
+    margin-top: 28px;
     padding: 12px 0 4px;
     text-align: center;
 }
