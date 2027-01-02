@@ -878,6 +878,166 @@ function renderMultNine(ex, { hideAnswer = false } = {}) {
   return wrap;
 }
 
+function renderMultNineDigit(ex, { hideAnswer = false } = {}) {
+  const n = ex.a === 9 ? ex.b : ex.a;
+  const tens = n - 1;
+  const ones = 9 - tens;
+  const wrap = el('div', 'visual-stack');
+
+  const flow = el('div', 'digit-trick-boxes');
+
+  const tensBox = el('div', 'pv-box tens digit-card');
+  tensBox.appendChild(el('span', 'pv-col-label', 'Tens Digit'));
+  tensBox.appendChild(el('strong', 'pv-digit', hideAnswer ? `${n} − 1` : String(tens)));
+  tensBox.appendChild(el('span', 'digit-sub', hideAnswer ? 'One less than ' + n : `${n} − 1 = ${tens}`));
+
+  const plus = el('span', 'visual-op small', '→');
+
+  const onesBox = el('div', 'pv-box ones digit-card');
+  onesBox.appendChild(el('span', 'pv-col-label', 'Ones Digit'));
+  onesBox.appendChild(el('strong', 'pv-digit gold', hideAnswer ? '?' : String(ones)));
+  onesBox.appendChild(
+    el(
+      'span',
+      'digit-sub',
+      hideAnswer ? `Adds to 9 with (${n} − 1)` : `${tens} + ${ones} = 9 (friend of ${n})`
+    )
+  );
+
+  flow.append(tensBox, plus, onesBox);
+  wrap.appendChild(flow);
+
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer ? `9 × ${n} = ?` : `9 × ${n} = ${9 * n}  (${tens} + ${ones} = 9)`,
+      'gold'
+    )
+  );
+
+  if (!hideAnswer) {
+    const strip = el('div', 'doubles-strip');
+    for (let i = 2; i <= 9; i++) {
+      strip.appendChild(el('span', `double-chip${i === n ? ' active' : ''}`, `9×${i}=${9 * i}`));
+    }
+    wrap.appendChild(strip);
+  }
+  return wrap;
+}
+
+function renderMultElevenDigit(ex, { hideAnswer = false } = {}) {
+  const n = ex.a === 11 ? ex.b : ex.a;
+  const wrap = el('div', 'visual-stack');
+
+  const flow = el('div', 'digit-trick-boxes');
+  const left = el('div', 'pv-box tens digit-card');
+  left.append(
+    el('span', 'pv-col-label', 'Tens (10 × ' + n + ')'),
+    el('strong', 'pv-digit', hideAnswer ? '?' : String(n))
+  );
+  const right = el('div', 'pv-box ones digit-card');
+  right.append(
+    el('span', 'pv-col-label', 'Ones (1 × ' + n + ')'),
+    el('strong', 'pv-digit gold', hideAnswer ? '?' : String(n))
+  );
+  flow.append(left, right);
+  wrap.appendChild(flow);
+
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer
+        ? `Repeat the digit ${n} twice → 11 × ${n} = ?`
+        : `Repeat the digit ${n} twice → 11 × ${n} = ${n * 11}`,
+      'gold'
+    )
+  );
+  return wrap;
+}
+
+function renderMultFiveEvenOdd(ex, { hideAnswer = false } = {}) {
+  const n = ex.a === 5 ? ex.b : ex.a;
+  const isEven = n % 2 === 0;
+  const wrap = el('div', 'visual-stack');
+  const flow = el('div', 'cascade-flow');
+
+  const start = el('div', 'cascade-stage');
+  start.append(el('span', 'cascade-tag cyan', isEven ? 'Even' : 'Odd'), el('strong', 'pv-digit', String(n)));
+
+  if (isEven) {
+    const halved = el('div', 'cascade-stage');
+    halved.append(el('span', 'cascade-tag', 'Half'), el('strong', 'pv-digit', String(n / 2)));
+    const end = el('div', 'cascade-stage highlight');
+    end.append(el('span', 'cascade-tag gold', 'Add 0'), el('strong', 'pv-digit gold', hideAnswer ? '?' : String(n * 5)));
+    flow.append(start, makeFlowArrow('÷ 2'), halved, makeFlowArrow('Put 0 at end'), end);
+  } else {
+    const even = n - 1;
+    const stepEven = el('div', 'cascade-stage');
+    stepEven.append(el('span', 'cascade-tag', 'Even'), el('strong', 'pv-digit', String(even)));
+    const halved = el('div', 'cascade-stage');
+    halved.append(el('span', 'cascade-tag', 'Half'), el('strong', 'pv-digit', String(even / 2)));
+    const end = el('div', 'cascade-stage highlight');
+    end.append(el('span', 'cascade-tag gold', 'End in 5'), el('strong', 'pv-digit gold', hideAnswer ? '?' : String(n * 5)));
+    flow.append(start, makeFlowArrow('− 1'), stepEven, makeFlowArrow('÷ 2'), halved, makeFlowArrow('Put 5 at end'), end);
+  }
+
+  wrap.appendChild(flow);
+  return wrap;
+}
+
+function renderMultSixEven(ex, { hideAnswer = false } = {}) {
+  const n = ex.a === 6 ? ex.b : ex.a;
+  const half = n / 2;
+  const wrap = el('div', 'visual-stack');
+
+  const flow = el('div', 'digit-trick-boxes');
+  const tensBox = el('div', 'pv-box tens digit-card');
+  tensBox.append(
+    el('span', 'pv-col-label', `Tens (half of ${n})`),
+    el('strong', 'pv-digit', hideAnswer ? '?' : String(half))
+  );
+  const onesBox = el('div', 'pv-box ones digit-card');
+  onesBox.append(
+    el('span', 'pv-col-label', 'Ones (same digit)'),
+    el('strong', 'pv-digit gold', hideAnswer ? '?' : String(n))
+  );
+  flow.append(tensBox, onesBox);
+  wrap.appendChild(flow);
+
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer ? `6 × ${n} = ?  (half of ${n}, then ${n})` : `6 × ${n} = ${6 * n}  (${half} tens + ${n} ones)`,
+      'gold'
+    )
+  );
+  return wrap;
+}
+
+function renderMultSevenEight(ex, { hideAnswer = false } = {}) {
+  const wrap = el('div', 'visual-stack');
+
+  const banner = el('div', 'seq-5678-banner');
+  const left = el('span', 'seq-pill gold', hideAnswer ? '?, ?' : '5, 6');
+  const eq = el('span', 'visual-op small', '=');
+  const right = el('span', 'seq-pill cyan', '7 × 8');
+  banner.append(left, eq, right);
+  wrap.appendChild(banner);
+  wrap.appendChild(
+    el(
+      'div',
+      'digit-sub',
+      hideAnswer ? 'Say the count: “?, ?, 7, 8”!' : 'Easy memory rhyme: “5, 6, 7, 8” → 56 = 7 × 8!'
+    )
+  );
+
+  wrap.appendChild(
+    renderMultSplit(
+      { a: 7, b: 8 },
+      s => ({ partA: 5, partB: s.a - 5, other: s.b }),
+      { hideAnswer }
+    )
+  );
+  return wrap;
+}
+
 function renderMultSplit(ex, partAFn, { hideAnswer = false } = {}) {
   const { partA, partB, other } = partAFn(ex);
   const totalRows = partA + partB;
@@ -1377,10 +1537,10 @@ export const LESSONS = {
   },
 
   'mult-5': {
-    summary: 'Now put Warp Ten (×10) and Half-Tens together! Since 5 is half of 10, multiply by 10 first and then cut that result in half.',
+    summary: 'Now put Warp Ten (×10) and Half-Tens together! Since 5 is half of 10, multiply by 10 first and cut it in half — or use the quick Even/Odd halving shortcut.',
     tricks: [
       {
-        badge: 'The Trick',
+        badge: 'Trick 1',
         title: 'Half-Warp: Multiply by 10, Then Cut in Half',
         rule: 'First multiply the number by 10 (just put a 0 at the end). Then slice that result right down the middle to take half! Every ×5 answer ends in 0 (for even numbers) or 5 (for odd numbers).',
         tip: 'Shortcut watch: for 5×1, 5×2, or 5×10, your earlier ×1, ×2, and ×10 tricks are even faster! For odd numbers like 7 × 5: 7 × 10 = 70 → half of 60 (30) + half of 10 (5) = 35.',
@@ -1410,6 +1570,33 @@ export const LESSONS = {
             { label: 'Step 1', text: `Multiply by 10 first: ${n} × 10 = ${tenAns}.` },
             { label: 'Step 2', text: `Take half of ${tenAns}: ${tenAns} ÷ 2 = ${fiveAns}.` },
             { label: 'Answer', text: `${ex.a} × ${ex.b} = ${fiveAns}.` }
+          ];
+        }
+      },
+      {
+        badge: 'Trick 2',
+        title: 'Quick Shortcut: Halve First (Even → 0, Odd → Drop 1, Halve, 5)',
+        rule: 'Because you already know Star Halves: for an EVEN number, cut it in half and put a 0 at the end. For an ODD number, subtract 1 to make it even, cut that in half, and put a 5 at the end!',
+        visualType: 'multFiveEvenOdd',
+        examples: [
+          { a: 5, b: 4 },
+          { a: 5, b: 8 },
+          { a: 5, b: 7 },
+          { a: 9, b: 5 }
+        ],
+        stepsFn: ex => {
+          const n = ex.a === 5 ? ex.b : ex.a;
+          if (n % 2 === 0) {
+            return [
+              { label: 'Step 1', text: `${n} is even — cut it in half: ${n} ÷ 2 = ${n / 2}.` },
+              { label: 'Answer', text: `Put a 0 at the end: ${n / 2}0.` }
+            ];
+          }
+          const even = n - 1;
+          return [
+            { label: 'Step 1', text: `${n} is odd — drop 1 to ${even}.` },
+            { label: 'Step 2', text: `Cut ${even} in half: ${even} ÷ 2 = ${even / 2}.` },
+            { label: 'Answer', text: `Put a 5 at the end: ${even / 2}5.` }
           ];
         }
       }
@@ -1444,13 +1631,36 @@ export const LESSONS = {
   },
 
   'mult-9': {
-    summary: '9 groups is only 1 group less than 10 groups! Use your super-easy ×10 fact, then subtract one group.',
+    summary: 'Single-digit ×9 facts follow an awesome digit pattern! And for any number (including 11 and 12), ×10 minus one group always works.',
     tricks: [
       {
-        badge: 'The Trick',
-        title: 'The 9s Nebula: Multiply by 10, Minus One Group',
-        rule: 'Start with 10 groups of the number (×10), then cross out 1 group of that number to leave 9 groups.',
-        tip: 'Shortcut watch: for 9×1, 9×2, 9×5, or 9×10, your earlier ×1, ×2, ×5, and ×10 tricks are even faster!',
+        badge: 'Trick 1',
+        title: 'Single-Digit 9s Pattern (×9 for 2 through 9)',
+        rule: 'Subtract 1 from the number to get the TENS digit. Then find the number that adds to the tens digit to make 9 — that gives the ONES digit! (Bonus: the ones digit is always the Make-10 friend of the number!)',
+        tip: 'Check your answer: the two digits of every single-digit ×9 fact (18, 27, 36, 45, 54, 63, 72, 81) ALWAYS add up to 9!',
+        visualType: 'multNineDigit',
+        examples: [
+          { a: 9, b: 3 },
+          { a: 9, b: 4 },
+          { a: 9, b: 7 },
+          { a: 9, b: 8 }
+        ],
+        stepsFn: ex => {
+          const n = ex.a === 9 ? ex.b : ex.a;
+          const tens = n - 1;
+          const ones = 9 - tens;
+          return [
+            { label: 'Step 1', text: `Tens digit = ${n} − 1 = ${tens}.` },
+            { label: 'Step 2', text: `Ones digit = what makes 9 with ${tens}? (${tens} + ${ones} = 9).` },
+            { label: 'Answer', text: `Put them together: 9 × ${n} = ${9 * n}.` }
+          ];
+        }
+      },
+      {
+        badge: 'Trick 2',
+        title: 'The 9s Nebula: Multiply by 10, Minus One Group (All Numbers)',
+        rule: 'Start with 10 groups of the number (×10), then cross out 1 group of that number to leave 9 groups. Great backup and works for 9 × 12 too!',
+        tip: 'Shortcut watch: for 9×1, 9×2, 9×5, 9×10, or 9×11 (repeat 9 twice!), your faster shortcuts apply.',
         visualType: 'multNine',
         examples: [
           { a: 9, b: 4 },
@@ -1498,16 +1708,16 @@ export const LESSONS = {
   },
 
   'mult-6-7-8': {
-    summary: '6, 7, and 8 are easy when you split them at 5! Since you already know ×5, do the 5 groups first and add the 1, 2, or 3 leftover groups.',
+    summary: 'You can always break 6, 7, and 8 into a friendly ×5 group plus the leftover groups — plus learn two fun shortcuts for 7 × 8 and even ×6 facts!',
     tricks: [
       {
-        badge: 'The Trick',
+        badge: 'Trick 1',
         title: 'Break Apart Using Friendly ×5',
         rule: 'Split 6 into (5 + 1), 7 into (5 + 2), or 8 into (5 + 3). Multiply the 5-part and the leftover part separately, then add them together.',
         visualType: 'multSplit5',
         examples: [
           { a: 6, b: 7 },
-          { a: 7, b: 8 },
+          { a: 7, b: 7 },
           { a: 8, b: 6 },
           { a: 8, b: 8 }
         ],
@@ -1524,22 +1734,73 @@ export const LESSONS = {
             { label: 'Answer', text: `Add the two parts: ${p5} + ${pRest} = ${p5 + pRest}.` }
           ];
         }
+      },
+      {
+        badge: 'Trick 2',
+        title: 'Famous Sequence: “5, 6, 7, 8” → 56 = 7 × 8',
+        rule: 'Whenever you see 7 × 8 (or 8 × 7), just count straight through 5, 6, 7, 8! The first two digits (56) equal the last two multiplied (7 × 8).',
+        visualType: 'multSevenEight',
+        examples: [
+          { a: 7, b: 8, label: '7 × 8' },
+          { a: 8, b: 7, label: '8 × 7' }
+        ],
+        stepsFn: () => [
+          { label: 'Step 1', text: 'Count the four numbers in order: 5, 6, 7, 8.' },
+          { label: 'Answer', text: '56 = 7 × 8!' }
+        ]
+      },
+      {
+        badge: 'Trick 3',
+        title: 'Even ×6 Pattern (6 × 6 and 6 × 8)',
+        rule: 'When multiplying 6 by an even digit (2, 4, 6, 8), put HALF of that digit in the tens place and the digit itself in the ones place!',
+        visualType: 'multSixEven',
+        examples: [
+          { a: 6, b: 4 },
+          { a: 6, b: 6 },
+          { a: 6, b: 8 }
+        ],
+        stepsFn: ex => {
+          const n = ex.a === 6 ? ex.b : ex.a;
+          return [
+            { label: 'Step 1', text: `Put half of ${n} (${n / 2}) in the Tens place.` },
+            { label: 'Step 2', text: `Put ${n} itself in the Ones place.` },
+            { label: 'Answer', text: `6 × ${n} = ${6 * n}.` }
+          ];
+        }
       }
     ]
   },
 
   'mult-11-12': {
-    summary: '11 and 12 look big, but they are right next to 10! Split 11 into 10 + 1 or 12 into 10 + 2 and add the easy pieces.',
+    summary: 'For single-digit ×11 facts, just repeat the digit twice! For bigger ×11 facts (11×11, 11×12) and ×12 facts, split 11 into 10 + 1 or 12 into 10 + 2.',
     tricks: [
       {
         badge: 'Trick 1',
-        title: '×11 Is Just ×10 Plus ×1',
-        rule: 'Break 11 into 10 + 1. Multiply by 10, then add 1 more group of the number (notice 11 × single digits repeat: 11 × 4 = 44!).',
+        title: 'Single-Digit ×11: Twin Digits (11 × 2 through 11 × 9)',
+        rule: 'Because 10 × n puts n in the tens place and 1 × n puts n in the ones place, multiplying any single digit (2–9) by 11 simply repeats that digit twice!',
+        tip: 'Shortcut watch: for 11×2, 11×5, or 11×10, your earlier ×2, ×5, and ×10 tricks are just as fast!',
+        visualType: 'multElevenDigit',
+        examples: [
+          { a: 11, b: 3 },
+          { a: 11, b: 6 },
+          { a: 11, b: 7 },
+          { a: 11, b: 9 }
+        ],
+        stepsFn: ex => {
+          const n = ex.b;
+          return [
+            { label: 'Step 1', text: `${n} is a single digit (2 through 9).` },
+            { label: 'Answer', text: `Repeat ${n} twice: 11 × ${n} = ${11 * n}.` }
+          ];
+        }
+      },
+      {
+        badge: 'Trick 2',
+        title: 'Big ×11 (11×11, 11×12): ×10 Plus ×1',
+        rule: 'For two-digit numbers like 11 and 12, break 11 into 10 + 1. Multiply by 10, then add 1 more group of the number.',
         visualType: 'multSplit11',
         examples: [
-          { a: 11, b: 4 },
-          { a: 11, b: 7 },
-          { a: 11, b: 9 },
+          { a: 11, b: 11 },
           { a: 11, b: 12 }
         ],
         stepsFn: ex => {
@@ -1553,7 +1814,7 @@ export const LESSONS = {
         }
       },
       {
-        badge: 'Trick 2',
+        badge: 'Trick 3',
         title: '×12 Is Just ×10 Plus ×2',
         rule: 'Break 12 into 10 + 2. Multiply by 10, then add the double (×2) of the number.',
         visualType: 'multSplit12',
@@ -1625,6 +1886,16 @@ export function renderLessonVisual(visualType, example, onSelectExample, allExam
       return renderMultFour(example, options);
     case 'multNine':
       return renderMultNine(example, options);
+    case 'multNineDigit':
+      return renderMultNineDigit(example, options);
+    case 'multElevenDigit':
+      return renderMultElevenDigit(example, options);
+    case 'multFiveEvenOdd':
+      return renderMultFiveEvenOdd(example, options);
+    case 'multSixEven':
+      return renderMultSixEven(example, options);
+    case 'multSevenEight':
+      return renderMultSevenEight(example, options);
     case 'multSplit3':
       return renderMultSplit(example, ex => ({
         partA: 2,

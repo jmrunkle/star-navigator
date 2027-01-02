@@ -369,10 +369,14 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 6,
     title: 'Half-Warp (×5)',
-    trickName: 'Multiply by 10 first, then cut that answer in half (5 is half of 10)',
+    trickName: 'Half of ×10 — or halve first (even → add 0, odd → drop 1, halve, end in 5)',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[5, n], [n, 5]]), (a, b) => {
       const n = a === 5 ? b : a;
-      return `Multiply by 10 first (${n} × 10 = ${n * 10}), then take half of ${n * 10}`;
+      if (n % 2 === 0) {
+        return `Multiply by 10 (${n * 10}) and halve it — or quick trick: half of ${n} (${n / 2}) with a 0 at the end`;
+      }
+      const even = n - 1;
+      return `Multiply by 10 (${n * 10}) and halve it — or drop 1 to ${even}, half is ${even / 2}, end in 5`;
     }, 'multFive')
   },
   {
@@ -391,11 +395,22 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 8,
     title: 'The 9s Nebula (×9)',
-    trickName: 'Multiply by 10 first, then subtract one group of the number',
+    trickName: 'For 2–9: tens = n − 1, ones makes 9 with tens; or ×10 minus one group',
     facts: makeFacts('×', range(1, 12).flatMap(n => [[9, n], [n, 9]]), (a, b) => {
       const n = a === 9 ? b : a;
+      if (n >= 2 && n <= 9) {
+        return `9s digit trick: tens digit is ${n} − 1 (${n - 1}), ones digit makes 9 with ${n - 1} (same as Make-10 friend of ${n})`;
+      }
+      if (n === 11) {
+        return 'Single-digit ×11 trick: repeat 9 twice!';
+      }
       return `Start with 10 groups (${n} × 10 = ${n * 10}), then subtract 1 group (${n * 10} − ${n})`;
-    }, 'multNine')
+    }, (a, b) => {
+      const n = a === 9 ? b : a;
+      if (n >= 2 && n <= 9) return 'multNineDigit';
+      if (n === 11) return 'multElevenDigit';
+      return 'multNine';
+    })
   },
   {
     id: 'mult-3',
@@ -413,24 +428,42 @@ export const MULTIPLICATION_STAGES = [
     track: 'multiplication',
     level: 10,
     title: 'Deep Core (×6, ×7, ×8)',
-    trickName: 'Break into a friendly ×5 group plus the leftover groups',
+    trickName: 'Break at ×5, use “5, 6, 7, 8” for 7×8, or even ×6 digit pattern',
     facts: makeFacts('×', [
       [6, 6], [6, 7], [6, 8], [7, 6], [8, 6],
       [7, 7], [7, 8], [8, 7], [8, 8]
-    ], (a, b) => `Break ${a} into 5 + ${a - 5}: do (5 × ${b} = ${5 * b}) plus (${a - 5} × ${b} = ${(a - 5) * b})`, 'multSplit5')
+    ], (a, b) => {
+      if ((a === 7 && b === 8) || (a === 8 && b === 7)) {
+        return 'Remember the “5, 6, 7, 8” sequence — the first two digits are the answer! (Or 5 × 8 = 40 plus 2 × 8 = 16)';
+      }
+      if ((a === 6 && b % 2 === 0) || (b === 6 && a % 2 === 0)) {
+        const other = a === 6 ? b : a;
+        return `Even ×6 trick: put half of ${other} (${other / 2}) in the tens place and ${other} in the ones place (or 5 × ${other} + ${other})`;
+      }
+      return `Break ${a} into 5 + ${a - 5}: do (5 × ${b} = ${5 * b}) plus (${a - 5} × ${b} = ${(a - 5) * b})`;
+    }, (a, b) => {
+      if ((a === 7 && b === 8) || (a === 8 && b === 7)) return 'multSevenEight';
+      if ((a === 6 && b % 2 === 0) || (b === 6 && a % 2 === 0)) return 'multSixEven';
+      return 'multSplit5';
+    })
   },
   {
     id: 'mult-11-12',
     track: 'multiplication',
     level: 11,
     title: 'Outer Rim (×11, ×12)',
-    trickName: 'Break 11 into 10 + 1 or 12 into 10 + 2, then add the two parts',
+    trickName: 'For 11 × 2–9 repeat the digit; otherwise break 11 into 10 + 1 or 12 into 10 + 2',
     facts: makeFacts('×', [
       ...range(2, 12).map(n => [11, n]),
       ...range(2, 12).map(n => [12, n])
-    ], (a, b) => a === 11
-      ? `Break 11 into 10 + 1: do (10 × ${b} = ${b * 10}) plus (1 × ${b} = ${b})`
-      : `Break 12 into 10 + 2: do (10 × ${b} = ${b * 10}) plus (2 × ${b} = ${b * 2})`, a => (a === 11 ? 'multSplit11' : 'multSplit12'))
+    ], (a, b) => {
+      if (a === 11 && b <= 9) {
+        return `Single-digit ×11 trick: repeat the digit ${b} twice! (10 × ${b} + 1 × ${b})`;
+      }
+      return a === 11
+        ? `Break 11 into 10 + 1: do (10 × ${b} = ${b * 10}) plus (1 × ${b} = ${b})`
+        : `Break 12 into 10 + 2: do (10 × ${b} = ${b * 10}) plus (2 × ${b} = ${b * 2})`;
+    }, (a, b) => (a === 11 ? (b <= 9 ? 'multElevenDigit' : 'multSplit11') : 'multSplit12'))
   }
 ];
 
