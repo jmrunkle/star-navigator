@@ -1,6 +1,6 @@
 function makeFacts(op, pairs, hintFn, visualTypeFn) {
   return pairs.map(([a, b]) => {
-    const ans = op === '+' ? a + b : op === 'half' ? a / 2 : a * b;
+    const ans = op === '+' ? a + b : op === 'make10' ? b - a : op === 'half' ? a / 2 : a * b;
     const visualType = typeof visualTypeFn === 'function' ? visualTypeFn(a, b, ans) : visualTypeFn;
     return { a, b, op, ans, hint: hintFn(a, b, ans), visualType };
   });
@@ -195,8 +195,16 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 3,
     title: 'Make 10 Friends',
-    trickName: 'Number friends that fit together to fill a full group of 10',
-    facts: makeFacts('+', range(0, 10).map(n => [n, 10 - n]), (a, b) => `${a} and ${b} are Make-10 friends — together they fill one whole 10`, 'makeTen')
+    trickName: 'Find the partner number that adds up to fill a full group of 10',
+    facts: makeFacts('make10', range(0, 10).map(n => [n, 10]), a => {
+      if (a === 0) return 'Zero stars are filled — how many stars fill the entire 10-frame?';
+      if (a === 10) return 'All 10 slots are already full — how many extra stars do you need?';
+      if (a === 5) return 'Half of the 10-frame (the whole top row) is filled — how many fill the matching bottom row?';
+      if (a === 9) return '9 is almost a full 10 — how many tiny hops from 9 to 10?';
+      if (a === 1) return '1 star is filled — almost the whole 10-frame is empty (1 less than 10)';
+      if (a < 5) return `Fill the rest of the top row of 5 (${5 - a} left), then add the full bottom row of 5!`;
+      return `Start at ${a} and count up to 10 — or see how many empty slots finish the second row of 5`;
+    }, 'makeTenPartner')
   },
   {
     id: 'add-10',

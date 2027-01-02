@@ -346,10 +346,12 @@ export function getCanonicalFactKey(fact) {
     const lo = Math.min(fact.a, fact.b);
     return `${hi}${fact.op}${lo}`;
   }
+  if (fact.op === 'make10') return `${fact.a}make10`;
   return `${fact.a}half${fact.b}`;
 }
 
 export function formatCanonicalFact(fact) {
+  if (fact.op === 'make10') return `${fact.a} + ? = ${fact.b}`;
   if (fact.op === 'half') return `${fact.a} ÷ ${fact.b}`;
   const hi = Math.max(fact.a, fact.b);
   const lo = Math.min(fact.a, fact.b);

@@ -292,6 +292,16 @@ function formatFact(q) {
     return `${q.a} ${q.op} ${q.b}`;
 }
 
+function formatPrompt(q) {
+    if (q.op === 'make10') return `${q.a} + ? = ${q.b}`;
+    return `${formatFact(q)} = ?`;
+}
+
+function formatSolvedFact(q) {
+    if (q.op === 'make10') return `${q.a} + ${q.ans} = ${q.b}`;
+    return `${formatFact(q)} = ${q.ans}`;
+}
+
 function renderProfiles() {
     const select = el('profileSelect');
     select.innerHTML = '';
@@ -357,6 +367,7 @@ function canShowVisual(q) {
     return (
         Boolean(q.visualType) ||
         q.op === 'half' ||
+        q.op === 'make10' ||
         (q.op === '+' && q.a <= 10 && q.b <= 10) ||
         (q.op === '×' && (q.a === 0 || q.b === 0 || (q.a > 0 && q.b > 0 && q.a <= 12 && q.b <= 12)))
     );
@@ -1130,7 +1141,7 @@ function renderQuestion() {
 
     el('progressText').textContent = `${session.index + 1} / ${total}`;
     el('progressBarFill').style.width = `${(session.index / total) * 100}%`;
-    el('equationDisplay').textContent = `${formatFact(q)} = ?`;
+    el('equationDisplay').textContent = formatPrompt(q);
     el('practiceLessonBtn').hidden = !getCurrentLessonStage();
 
     const hintEl = el('hintDisplay');
@@ -1245,9 +1256,9 @@ function submitAnswer() {
         } else if (session.guidedTypeAnswer) {
             session.guidedTypeAnswer = false;
             updateAnswerGhost();
-            el('feedbackMsg').textContent = `Good job typing ${q.ans}! (${formatFact(q)} = ${q.ans}) ⭐`;
+            el('feedbackMsg').textContent = `Good job typing ${q.ans}! (${formatSolvedFact(q)}) ⭐`;
         } else {
-            el('feedbackMsg').textContent = `${pickEffortPraise(session.timedOutCurrent)} (${formatFact(q)} = ${q.ans})`;
+            el('feedbackMsg').textContent = `${pickEffortPraise(session.timedOutCurrent)} (${formatSolvedFact(q)})`;
         }
 
         answerBox.className = 'answer-box correct';
@@ -1629,7 +1640,7 @@ function finishSession() {
         el('missedList').innerHTML = '';
         session.missed.forEach(m => {
             const li = document.createElement('li');
-            li.textContent = `${formatFact(m)} = ${m.ans} — ${m.hint}`;
+            li.textContent = `${formatSolvedFact(m)} — ${m.hint}`;
             el('missedList').appendChild(li);
         });
     } else {
@@ -1666,7 +1677,9 @@ function renderFactStatList(listEl, items, emptyText, isProblemList) {
 
         const label = document.createElement('span');
         label.className = 'fact-stat-label';
-        label.textContent = `${item.label} = ${item.ans}`;
+        label.textContent = item.op === 'make10'
+            ? `${item.a} + ? = ${item.b} → ${item.ans}`
+            : `${item.label} = ${item.ans}`;
 
         const pills = document.createElement('span');
         pills.className = 'fact-stat-pills';

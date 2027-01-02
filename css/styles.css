@@ -1194,6 +1194,12 @@ input[type="text"]:not(.answer-box) {
     box-shadow: 0 0 10px rgba(255, 209, 102, 0.55);
 }
 
+.make10-cell.group-missing {
+    background: rgba(255, 209, 102, 0.1);
+    border: 2px dashed rgba(255, 209, 102, 0.72);
+    color: rgba(255, 209, 102, 0.85);
+}
+
 .make10-groups {
     display: flex;
     flex-wrap: wrap;

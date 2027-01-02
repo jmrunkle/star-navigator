@@ -306,6 +306,71 @@ function renderMakeTen(ex, onSelectExample, allExamples, { hideAnswer = false } 
   return wrap;
 }
 
+function renderMakeTenPartner(ex, onSelectExample, allExamples, { hideAnswer = false } = {}) {
+  const a = ex.a;
+  const total = ex.b || 10;
+  const partner = total - a;
+  const wrap = el('div', 'visual-stack');
+
+  const cluster = el('div', 'make10-cluster');
+  cluster.appendChild(el('div', 'make10-header', hideAnswer ? 'Fill the Cluster of 10' : 'Full Cluster of 10'));
+
+  const grid = el('div', 'make10-frame');
+  for (let i = 0; i < total; i++) {
+    if (i < a) {
+      const cell = el('div', 'make10-cell group-a');
+      cell.textContent = '★';
+      grid.appendChild(cell);
+    } else if (hideAnswer) {
+      const cell = el('div', 'make10-cell group-missing');
+      cell.textContent = '';
+      grid.appendChild(cell);
+    } else {
+      const cell = el('div', 'make10-cell group-b');
+      cell.textContent = '✦';
+      grid.appendChild(cell);
+    }
+  }
+  cluster.appendChild(grid);
+
+  const groupsRow = el('div', 'make10-groups');
+  groupsRow.appendChild(el('span', 'make10-pill cyan', `${a} star${a === 1 ? '' : 's'} filled`));
+  groupsRow.appendChild(el('span', 'visual-op small', '+'));
+  groupsRow.appendChild(
+    el(
+      'span',
+      'make10-pill gold',
+      hideAnswer ? '? empty slots' : `${partner} partner star${partner === 1 ? '' : 's'}`
+    )
+  );
+  groupsRow.appendChild(el('span', 'visual-op small', '='));
+  groupsRow.appendChild(el('span', 'make10-pill green', '10 total'));
+  cluster.appendChild(groupsRow);
+
+  wrap.appendChild(cluster);
+
+  if (!hideAnswer) {
+    wrap.appendChild(makeEquationBadge(`${a} + ${partner} = 10 (partner is ${partner})`, 'gold'));
+    if (allExamples && onSelectExample) {
+      const bar = el('div', 'make10-friends-bar');
+      bar.appendChild(el('span', 'friends-label', 'Try another Make-10 partner:'));
+      allExamples.forEach((item, idx) => {
+        const btn = el(
+          'button',
+          `friend-chip${item.a === a ? ' active' : ''}`,
+          item.label || `${item.a} + ? = 10`
+        );
+        btn.type = 'button';
+        btn.addEventListener('click', () => onSelectExample(idx));
+        bar.appendChild(btn);
+      });
+      wrap.appendChild(bar);
+    }
+  }
+
+  return wrap;
+}
+
 function renderAddTen(ex, { hideAnswer = false } = {}) {
   const other = ex.a === 10 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
@@ -1195,26 +1260,30 @@ export const LESSONS = {
   },
 
   'add-make-10': {
-    summary: 'Make-10 Friends are the superpower of addition! Learning these pairs early unlocks Doubles, +9, +8, +7, and almost every big addition problem ahead.',
+    summary: 'Make-10 Friends are the superpower of addition! Given one number, find its missing partner that fills the rest of the 10-cluster to unlock Doubles, +9, +8, +7, and more.',
     tricks: [
       {
         badge: 'The Trick',
-        title: 'Make 10 Friends: Two Parts Filling One Full 10',
-        rule: 'Think of a 10-star cluster with 10 slots. When the first group fills some slots, its Make-10 friend fills every remaining slot to complete 10.',
-        tip: 'Tap the pairs below the frame to see every Make-10 friend pair!',
-        visualType: 'makeTen',
+        title: 'Make 10 Friends: Find the Missing Partner',
+        rule: 'Picture a 10-star cluster with 10 slots arranged in two rows of 5. Fill in the stars you already have, then count the empty slots — that missing partner finishes 10!',
+        tip: 'Tap the pairs below the frame to practice spotting each missing Make-10 partner!',
+        visualType: 'makeTenPartner',
         examples: [
-          { a: 7, b: 3 },
-          { a: 6, b: 4 },
-          { a: 8, b: 2 },
-          { a: 5, b: 5 },
-          { a: 9, b: 1 }
+          { a: 7, b: 10, label: '7 + ? = 10' },
+          { a: 6, b: 10, label: '6 + ? = 10' },
+          { a: 8, b: 10, label: '8 + ? = 10' },
+          { a: 5, b: 10, label: '5 + ? = 10' },
+          { a: 3, b: 10, label: '3 + ? = 10' },
+          { a: 9, b: 10, label: '9 + ? = 10' }
         ],
-        stepsFn: ex => [
-          { label: 'Step 1', text: `Place ${ex.a} cyan stars inside the 10-cluster.` },
-          { label: 'Step 2', text: `There are ${ex.b} empty slots left — ${ex.b} gold stars fill them completely.` },
-          { label: 'Answer', text: `${ex.a} and ${ex.b} are Make-10 friends: ${ex.a} + ${ex.b} = 10.` }
-        ]
+        stepsFn: ex => {
+          const partner = 10 - ex.a;
+          return [
+            { label: 'Step 1', text: `Place ${ex.a} cyan star${ex.a === 1 ? '' : 's'} into the 10-cluster.` },
+            { label: 'Step 2', text: `Spot the ${partner} empty slot${partner === 1 ? '' : 's'} left to finish the full cluster of 10.` },
+            { label: 'Answer', text: `The missing partner is ${partner}: ${ex.a} + ${partner} = 10.` }
+          ];
+        }
       }
     ]
   },
@@ -1854,6 +1923,8 @@ export function renderLessonVisual(visualType, example, onSelectExample, allExam
     }
     case 'makeTen':
       return renderMakeTen(example, onSelectExample, allExamples, options);
+    case 'makeTenPartner':
+      return renderMakeTenPartner(example, onSelectExample, allExamples, options);
     case 'addTen':
       return renderAddTen(example, options);
     case 'addNine':
