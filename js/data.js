@@ -41,28 +41,9 @@ export const ADDITION_STAGES = [
     })
   },
   {
-    id: 'add-doubles',
-    track: 'addition',
-    level: 3,
-    title: 'Twin Stars (Doubles)',
-    trickName: 'Add a number to itself — memorize these twin pairs',
-    facts: makeFacts('+', range(1, 10).map(n => [n, n]), a => `Double ${a}: two equal groups of ${a}`)
-  },
-  {
-    id: 'add-near-doubles',
-    track: 'addition',
-    level: 4,
-    title: 'Near Twins (Doubles +1)',
-    trickName: 'Double the smaller number, then add 1 more',
-    facts: makeFacts('+', range(1, 9).flatMap(n => [[n, n + 1], [n + 1, n]]), (a, b) => {
-      const s = Math.min(a, b);
-      return `Double the smaller number (${s} + ${s} = ${s * 2}), then add 1 more`;
-    })
-  },
-  {
     id: 'add-make-10',
     track: 'addition',
-    level: 5,
+    level: 3,
     title: 'Make 10 Friends',
     trickName: 'Number friends that fit together to fill a full group of 10',
     facts: makeFacts('+', range(0, 10).map(n => [n, 10 - n]), (a, b) => `${a} and ${b} are Make-10 friends — together they fill one whole 10`)
@@ -70,7 +51,7 @@ export const ADDITION_STAGES = [
   {
     id: 'add-10',
     track: 'addition',
-    level: 6,
+    level: 4,
     title: 'Solar Ten (+10)',
     trickName: 'Keep the ones digit and put a 1 in the tens place',
     facts: makeFacts('+', range(1, 10).flatMap(n => [[10, n], [n, 10]]), (a, b) => {
@@ -80,14 +61,41 @@ export const ADDITION_STAGES = [
     })
   },
   {
+    id: 'add-doubles',
+    track: 'addition',
+    level: 5,
+    title: 'Twin Stars (Doubles)',
+    trickName: 'Add a number to itself — memorize these twin pairs (use Make 10 for 5+5 and bigger doubles)',
+    facts: makeFacts('+', range(1, 10).map(n => [n, n]), a => {
+      if (a === 5) return 'Make-10 Friends: 5 and 5 fill one whole 10';
+      if (a >= 6 && a <= 9) {
+        const need = 10 - a;
+        return `Double ${a}: two equal groups of ${a} (or Make 10: ${a} + ${need} = 10, plus ${a - need})`;
+      }
+      return `Double ${a}: two equal groups of ${a}`;
+    })
+  },
+  {
+    id: 'add-near-doubles',
+    track: 'addition',
+    level: 6,
+    title: 'Near Twins (Doubles +1)',
+    trickName: 'Double the smaller number, then add 1 more (and use Make 10 + 1 for 5+6)',
+    facts: makeFacts('+', range(1, 9).flatMap(n => [[n, n + 1], [n + 1, n]]), (a, b) => {
+      const s = Math.min(a, b);
+      if (s === 5) return 'Make 10 + 1: (5 + 5 = 10), then add 1 more';
+      return `Double the smaller number (${s} + ${s} = ${s * 2}), then add 1 more`;
+    })
+  },
+  {
     id: 'add-9',
     track: 'addition',
     level: 7,
     title: 'The 9s Bridge (+9)',
-    trickName: 'Since 9 is 1 less than 10, add 10 first and then subtract 1',
+    trickName: '9’s Make-10 friend is 1: move 1 over to make 10, or add 10 first and subtract 1',
     facts: makeFacts('+', range(2, 10).flatMap(n => [[9, n], [n, 9]]), (a, b) => {
       const other = a === 9 ? b : a;
-      return `Add 10 first (${other} + 10 = ${other + 10}), then subtract 1`;
+      return `9’s Make-10 friend is 1: move 1 from ${other} to make 10 + ${other - 1} (or add 10 to ${other} = ${other + 10}, minus 1)`;
     })
   },
   {
@@ -95,7 +103,7 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 8,
     title: 'Supernova Bridge (+8 & +7)',
-    trickName: 'Borrow from the smaller number to fill 10, then add what is left',
+    trickName: 'Use the bigger number’s Make-10 friend to fill 10, then add what is left',
     facts: makeFacts('+', [
       [8, 3], [3, 8], [8, 4], [4, 8], [8, 5], [5, 8], [8, 6], [6, 8], [8, 7],
       [7, 4], [4, 7], [7, 5], [5, 7], [7, 6], [6, 5]
@@ -103,7 +111,7 @@ export const ADDITION_STAGES = [
       const big = Math.max(a, b);
       const small = Math.min(a, b);
       const need = 10 - big;
-      return `Give ${need} from ${small} to ${big} to make 10, leaving 10 + ${small - need}`;
+      return `${big}’s Make-10 friend is ${need}: give ${need} from ${small} to make 10, leaving 10 + ${small - need}`;
     })
   },
   {
@@ -111,7 +119,7 @@ export const ADDITION_STAGES = [
     track: 'addition',
     level: 9,
     title: 'Mid-Belt Mix (+3, +4, +5, +6)',
-    trickName: 'Start at the bigger number and count on — or if 2 apart, double the smaller and add 2',
+    trickName: 'Spot Make-10 friends, bridge through 10, or use Doubles + 2 / count on',
     facts: makeFacts('+', [
       [3, 5], [5, 3], [3, 6], [6, 3], [3, 7], [7, 3], [3, 8], [8, 3],
       [4, 5], [5, 4], [4, 6], [6, 4], [4, 7], [7, 4], [4, 8], [8, 4],
@@ -119,6 +127,16 @@ export const ADDITION_STAGES = [
     ], (a, b) => {
       const small = Math.min(a, b);
       const big = Math.max(a, b);
+      if (a + b === 10) {
+        return `Make-10 Friends! ${a} and ${b} fill one whole 10`;
+      }
+      if (a + b > 10) {
+        const need = 10 - big;
+        const base = `${big}’s Make-10 friend is ${need}: move ${need} from ${small} to make 10 + ${small - need}`;
+        return big - small === 2
+          ? `${base} (or double ${small} = ${small * 2}, plus 2)`
+          : base;
+      }
       if (big - small === 2) {
         return `They are 2 apart: double ${small} (${small} + ${small} = ${small * 2}), then add 2 more`;
       }

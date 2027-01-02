@@ -924,7 +924,7 @@ export const LESSONS = {
   },
 
   'add-doubles': {
-    summary: 'Doubles are twin pairs where a number is added to itself. Knowing doubles by heart unlocks many harder addition and multiplication tricks!',
+    summary: 'Doubles are twin pairs where a number is added to itself. You already know 5 + 5 = 10 from Make-10 Friends — and you can use Make-10 to double bigger numbers too (like 8 + 8 = 10 + 6 = 16)!',
     tricks: [
       {
         badge: 'The Trick',
@@ -948,7 +948,7 @@ export const LESSONS = {
   },
 
   'add-near-doubles': {
-    summary: 'When two numbers are neighbors (right next to each other, like 6 and 7), they are almost a twin double — just 1 extra star!',
+    summary: 'When two numbers are neighbors (right next to each other, like 5 and 6 or 6 and 7), they are almost a twin double — just 1 extra star! For 5 + 6, lean straight on Make-10 (5 + 5 = 10, plus 1 = 11).',
     tricks: [
       {
         badge: 'The Trick',
@@ -974,7 +974,7 @@ export const LESSONS = {
   },
 
   'add-make-10': {
-    summary: 'The Make-10 pairs are the most helpful friends in all of math. Whenever you see two Make-10 friends together, they snap neatly into one full cluster of 10!',
+    summary: 'Make-10 Friends are the superpower of addition! Learning these pairs early unlocks Doubles, +9, +8, +7, and almost every big addition problem ahead.',
     tricks: [
       {
         badge: 'The Trick',
@@ -1031,7 +1031,7 @@ export const LESSONS = {
   },
 
   'add-9': {
-    summary: '9 is only 1 shy of 10! Instead of counting up 9 slow steps, jump forward an easy 10 and take 1 tiny step back.',
+    summary: '9’s Make-10 friend is 1! Borrow 1 to fill 10 (leaving 10 + leftovers via Solar Ten), or jump forward an easy +10 and take 1 tiny step back.',
     tricks: [
       {
         badge: 'The Trick',
@@ -1058,7 +1058,7 @@ export const LESSONS = {
   },
 
   'add-8-bridge': {
-    summary: 'For +8 and +7, you can borrow just enough stars from the smaller number to fill a full 10, then add whatever is left over.',
+    summary: 'Use your Make-10 Friends and Solar Ten! 8’s friend is 2 and 7’s friend is 3 — borrow just enough to fill 10, then add what is left over.',
     tricks: [
       {
         badge: 'The Trick',
@@ -1087,7 +1087,7 @@ export const LESSONS = {
   },
 
   'add-3-4-5-6': {
-    summary: 'These mid-belt facts use two handy strategies: always start from the bigger number when counting on, or spot numbers that are 2 apart and use Doubles + 2!',
+    summary: 'Spot your Make-10 Friends first (like 3+7 and 4+6)! For facts past 10, bridge through 10 using Make-10 Friends — and for smaller facts, use Doubles + 2 or start at the bigger number and count on.',
     tricks: [
       {
         badge: 'Trick 1',
