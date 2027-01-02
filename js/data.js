@@ -1,7 +1,8 @@
-function makeFacts(op, pairs, hintFn) {
+function makeFacts(op, pairs, hintFn, visualTypeFn) {
   return pairs.map(([a, b]) => {
     const ans = op === '+' ? a + b : op === 'half' ? a / 2 : a * b;
-    return { a, b, op, ans, hint: hintFn(a, b, ans) };
+    const visualType = typeof visualTypeFn === 'function' ? visualTypeFn(a, b, ans) : visualTypeFn;
+    return { a, b, op, ans, hint: hintFn(a, b, ans), visualType };
   });
 }
 
@@ -22,11 +23,11 @@ export const ADDITION_STAGES = [
       ...makeFacts('+', range(0, 10).flatMap(n => n === 0 ? [[0, 0]] : [[n, 0], [0, n]]), (a, b) => {
         const other = a === 0 ? b : a;
         return `Adding 0 adds nothing — ${other} stays the same`;
-      }),
+      }, 'addZero'),
       ...makeFacts('+', range(1, 10).flatMap(n => n === 1 ? [[1, 1]] : [[n, 1], [1, n]]), (a, b) => {
         const other = a === 1 ? b : a;
         return `Adding 1 means count up 1 to the next number after ${other}`;
-      })
+      }, 'addOne')
     ]
   },
   {
@@ -38,7 +39,7 @@ export const ADDITION_STAGES = [
     facts: makeFacts('+', range(0, 10).flatMap(n => n === 2 ? [[2, 2]] : [[n, 2], [2, n]]), (a, b) => {
       const other = a === 2 ? b : a;
       return `Start at ${other} and hop forward 2 numbers (${other} → ${other + 1} → ?)`;
-    })
+    }, 'hopTwo')
   },
   {
     id: 'add-make-10',
@@ -46,7 +47,7 @@ export const ADDITION_STAGES = [
     level: 3,
     title: 'Make 10 Friends',
     trickName: 'Number friends that fit together to fill a full group of 10',
-    facts: makeFacts('+', range(0, 10).map(n => [n, 10 - n]), (a, b) => `${a} and ${b} are Make-10 friends — together they fill one whole 10`)
+    facts: makeFacts('+', range(0, 10).map(n => [n, 10 - n]), (a, b) => `${a} and ${b} are Make-10 friends — together they fill one whole 10`, 'makeTen')
   },
   {
     id: 'add-10',
@@ -58,7 +59,7 @@ export const ADDITION_STAGES = [
       const other = a === 10 ? b : a;
       if (other === 10) return 'Two full tens: 10 and 10 more';
       return `1 ten plus ${other} ones — put a 1 in the tens place before ${other}`;
-    })
+    }, 'addTen')
   },
   {
     id: 'add-doubles',
@@ -73,7 +74,7 @@ export const ADDITION_STAGES = [
         return `Double ${a}: two equal groups of ${a} (or Make 10: ${a} + ${need} = 10, plus ${a - need})`;
       }
       return `Double ${a}: two equal groups of ${a}`;
-    })
+    }, 'doubles')
   },
   {
     id: 'add-near-doubles',
@@ -85,7 +86,7 @@ export const ADDITION_STAGES = [
       const s = Math.min(a, b);
       if (s === 5) return 'Make 10 + 1: (5 + 5 = 10), then add 1 more';
       return `Double the smaller number (${s} + ${s} = ${s * 2}), then add 1 more`;
-    })
+    }, 'nearDoubles')
   },
   {
     id: 'add-9',
@@ -96,7 +97,7 @@ export const ADDITION_STAGES = [
     facts: makeFacts('+', range(2, 10).flatMap(n => [[9, n], [n, 9]]), (a, b) => {
       const other = a === 9 ? b : a;
       return `9’s Make-10 friend is 1: move 1 from ${other} to make 10 + ${other - 1} (or add 10 to ${other} = ${other + 10}, minus 1)`;
-    })
+    }, 'addNine')
   },
   {
     id: 'add-8-bridge',
@@ -112,7 +113,7 @@ export const ADDITION_STAGES = [
       const small = Math.min(a, b);
       const need = 10 - big;
       return `${big}’s Make-10 friend is ${need}: give ${need} from ${small} to make 10, leaving 10 + ${small - need}`;
-    })
+    }, 'bridgeTen')
   },
   {
     id: 'add-3-4-5-6',
@@ -141,6 +142,11 @@ export const ADDITION_STAGES = [
         return `They are 2 apart: double ${small} (${small} + ${small} = ${small * 2}), then add 2 more`;
       }
       return `Start at the bigger number (${big}) and count up ${small} more`;
+    }, (a, b) => {
+      if (a + b === 10) return 'makeTen';
+      if (a + b > 10) return 'bridgeTen';
+      if (Math.abs(a - b) === 2) return 'doublesPlusTwo';
+      return 'countOn';
     })
   }
 ];
@@ -153,8 +159,8 @@ export const MULTIPLICATION_STAGES = [
     title: 'Zero Ray & Mirror (×0, ×1)',
     trickName: 'Multiplying by 0 wipes everything out to 0; multiplying by 1 keeps the same number',
     facts: [
-      ...makeFacts('×', range(0, 12).map(n => [n, 0]), () => 'Multiplying by 0 wipes out the number — zero groups always equals 0'),
-      ...makeFacts('×', range(1, 12).map(n => [n, 1]), a => `Multiplying by 1 is like a mirror — ${a} stays the same`)
+      ...makeFacts('×', range(0, 12).map(n => [n, 0]), () => 'Multiplying by 0 wipes out the number — zero groups always equals 0', 'multZero'),
+      ...makeFacts('×', range(1, 12).map(n => [n, 1]), a => `Multiplying by 1 is like a mirror — ${a} stays the same`, 'multOne')
     ]
   },
   {
@@ -166,7 +172,7 @@ export const MULTIPLICATION_STAGES = [
     facts: makeFacts('×', range(1, 12).flatMap(n => [[2, n], [n, 2]]), (a, b) => {
       const n = a === 2 ? b : a;
       return `Double ${n}: add ${n} + ${n}`;
-    })
+    }, 'multTwo')
   },
   {
     id: 'mult-halves',
@@ -179,7 +185,7 @@ export const MULTIPLICATION_STAGES = [
         return `Split ${a} into two equal twin groups — what number doubled makes ${a}?`;
       }
       return `Split ${a} into 20 + ${a - 20}: half of 20 is 10, plus half of ${a - 20}`;
-    })
+    }, 'halfEven')
   },
   {
     id: 'mult-10',
@@ -190,7 +196,7 @@ export const MULTIPLICATION_STAGES = [
     facts: makeFacts('×', range(1, 12).flatMap(n => [[10, n], [n, 10]]), (a, b) => {
       const n = a === 10 ? b : a;
       return `Multiply by 10: take ${n} and place a 0 at the end (${n} tens)`;
-    })
+    }, 'multTen')
   },
   {
     id: 'mult-half-10',
@@ -207,7 +213,7 @@ export const MULTIPLICATION_STAGES = [
         return `Even tens (${tens} tens): take half of ${tens} and put a 0 at the end`;
       }
       return `Odd tens: split ${a} into ${a - 10} + 10 — half of ${a - 10} is ${(a - 10) / 2}, plus half of 10 (5)`;
-    })
+    }, a => ((a / 10) % 2 === 0 ? 'halfTenEven' : 'halfTenOdd'))
   },
   {
     id: 'mult-5',
@@ -218,7 +224,7 @@ export const MULTIPLICATION_STAGES = [
     facts: makeFacts('×', range(1, 12).flatMap(n => [[5, n], [n, 5]]), (a, b) => {
       const n = a === 5 ? b : a;
       return `Multiply by 10 first (${n} × 10 = ${n * 10}), then take half of ${n * 10}`;
-    })
+    }, 'multFive')
   },
   {
     id: 'mult-4',
@@ -229,7 +235,7 @@ export const MULTIPLICATION_STAGES = [
     facts: makeFacts('×', range(1, 12).flatMap(n => [[4, n], [n, 4]]), (a, b) => {
       const n = a === 4 ? b : a;
       return `Double ${n} once to get ${n * 2}, then double ${n * 2} one more time`;
-    })
+    }, 'multFour')
   },
   {
     id: 'mult-9',
@@ -240,7 +246,7 @@ export const MULTIPLICATION_STAGES = [
     facts: makeFacts('×', range(1, 12).flatMap(n => [[9, n], [n, 9]]), (a, b) => {
       const n = a === 9 ? b : a;
       return `Start with 10 groups (${n} × 10 = ${n * 10}), then subtract 1 group (${n * 10} − ${n})`;
-    })
+    }, 'multNine')
   },
   {
     id: 'mult-3',
@@ -251,7 +257,7 @@ export const MULTIPLICATION_STAGES = [
     facts: makeFacts('×', range(1, 12).flatMap(n => [[3, n], [n, 3]]), (a, b) => {
       const n = a === 3 ? b : a;
       return `Double ${n} first (${n} × 2 = ${n * 2}), then add one more ${n} (${n * 2} + ${n})`;
-    })
+    }, 'multSplit3')
   },
   {
     id: 'mult-6-7-8',
@@ -262,7 +268,7 @@ export const MULTIPLICATION_STAGES = [
     facts: makeFacts('×', [
       [6, 6], [6, 7], [6, 8], [7, 6], [8, 6],
       [7, 7], [7, 8], [8, 7], [8, 8]
-    ], (a, b) => `Break ${a} into 5 + ${a - 5}: do (5 × ${b} = ${5 * b}) plus (${a - 5} × ${b} = ${(a - 5) * b})`)
+    ], (a, b) => `Break ${a} into 5 + ${a - 5}: do (5 × ${b} = ${5 * b}) plus (${a - 5} × ${b} = ${(a - 5) * b})`, 'multSplit5')
   },
   {
     id: 'mult-11-12',
@@ -275,7 +281,7 @@ export const MULTIPLICATION_STAGES = [
       ...range(2, 12).map(n => [12, n])
     ], (a, b) => a === 11
       ? `Break 11 into 10 + 1: do (10 × ${b} = ${b * 10}) plus (1 × ${b} = ${b})`
-      : `Break 12 into 10 + 2: do (10 × ${b} = ${b * 10}) plus (2 × ${b} = ${b * 2})`)
+      : `Break 12 into 10 + 2: do (10 × ${b} = ${b * 10}) plus (2 × ${b} = ${b * 2})`, a => (a === 11 ? 'multSplit11' : 'multSplit12'))
   }
 ];
 

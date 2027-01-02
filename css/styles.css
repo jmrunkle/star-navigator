@@ -2079,6 +2079,26 @@ input[type="text"]:not(.answer-box) {
     margin-bottom: 18px;
 }
 
+.practice-trick-visual {
+    display: flex;
+    justify-content: center;
+    padding: 12px 10px;
+    border-radius: 16px;
+    background: rgba(7, 13, 31, 0.66);
+    border: 1px solid rgba(130, 170, 255, 0.22);
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+.practice-trick-visual .half-warp-flow,
+.practice-trick-visual .bridge-flow {
+    gap: 10px;
+}
+
+.practice-trick-visual .half-grid-card {
+    padding: 10px 12px;
+}
+
 /* Dual 10-Frame */
 .ten-frames {
     display: flex;

@@ -25,7 +25,7 @@ function makeFlowArrow(label) {
   return box;
 }
 
-function buildSvgNumberLine({ min, max, start, hops, land }) {
+function buildSvgNumberLine({ min, max, start, hops, land, hideLandLabel = false }) {
   const count = max - min + 1;
   const width = 460;
   const height = 104;
@@ -39,7 +39,12 @@ function buildSvgNumberLine({ min, max, start, hops, land }) {
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('class', 'numline-svg');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `Number line from ${min} to ${max} jumping from ${start} to ${land}`);
+  svg.setAttribute(
+    'aria-label',
+    hideLandLabel
+      ? `Number line starting at ${start}`
+      : `Number line from ${min} to ${max} jumping from ${start} to ${land}`
+  );
 
   const line = document.createElementNS(ns, 'line');
   line.setAttribute('x1', String(padX - 10));
@@ -105,14 +110,14 @@ function buildSvgNumberLine({ min, max, start, hops, land }) {
       'class',
       `nl-num${isStart ? ' is-start' : ''}${isLand ? ' is-land' : ''}`
     );
-    txt.textContent = String(n);
+    txt.textContent = hideLandLabel && isLand ? '?' : String(n);
     svg.appendChild(txt);
   }
 
   return svg;
 }
 
-function renderAddZero(ex) {
+function renderAddZero(ex, { hideAnswer = false } = {}) {
   const n = ex.a === 0 ? ex.b : ex.a;
   const row = el('div', 'visual-pod-row');
 
@@ -129,14 +134,14 @@ function renderAddZero(ex) {
   const eq = el('span', 'visual-op', '=');
 
   const resultPod = el('div', 'star-pod pod-result');
-  resultPod.appendChild(el('span', 'pod-label green', `Still ${n}`));
+  resultPod.appendChild(el('span', 'pod-label green', hideAnswer ? 'Same amount!' : `Still ${n}`));
   resultPod.appendChild(makeStarCluster(n, 'cyan'));
 
   row.append(leftPod, op, zeroPod, eq, resultPod);
   return row;
 }
 
-function renderAddOne(ex) {
+function renderAddOne(ex, { hideAnswer = false } = {}) {
   const other = ex.a === 1 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
   const min = Math.max(0, other - 1);
@@ -147,14 +152,21 @@ function renderAddOne(ex) {
       max,
       start: other,
       land: other + 1,
+      hideLandLabel: hideAnswer,
       hops: [{ from: other, to: other + 1, label: '+1 (next number)', tone: 'gold', arcHeight: 42 }]
     })
   );
-  wrap.appendChild(makeEquationBadge(`${ex.a} + ${ex.b} = ${other + 1} (right after ${other})`));
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer
+        ? `${ex.a} + ${ex.b} = ? (right after ${other})`
+        : `${ex.a} + ${ex.b} = ${other + 1} (right after ${other})`
+    )
+  );
   return wrap;
 }
 
-function renderHopTwo(ex) {
+function renderHopTwo(ex, { hideAnswer = false } = {}) {
   const other = ex.a === 2 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
   const min = Math.max(0, other);
@@ -165,6 +177,7 @@ function renderHopTwo(ex) {
       max,
       start: other,
       land: other + 2,
+      hideLandLabel: hideAnswer,
       hops: [
         { from: other, to: other + 1, label: '+1', tone: 'cyan', arcHeight: 28 },
         { from: other + 1, to: other + 2, label: '+1', tone: 'cyan', arcHeight: 28 },
@@ -172,11 +185,16 @@ function renderHopTwo(ex) {
       ]
     })
   );
-  wrap.appendChild(makeEquationBadge(`${other} → ${other + 1} → ${other + 2}`, 'gold'));
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer ? `${other} → ${other + 1} → ?` : `${other} → ${other + 1} → ${other + 2}`,
+      'gold'
+    )
+  );
   return wrap;
 }
 
-function renderDoubles(ex) {
+function renderDoubles(ex, { hideAnswer = false } = {}) {
   const n = ex.a;
   const wrap = el('div', 'visual-stack');
 
@@ -193,21 +211,23 @@ function renderDoubles(ex) {
   rightPod.appendChild(makeStarCluster(n, 'cyan'));
 
   const eq = el('span', 'visual-op', '=');
-  const ans = makeEquationBadge(`${n * 2}`, 'gold');
+  const ans = makeEquationBadge(hideAnswer ? '?' : `${n * 2}`, 'gold');
 
   row.append(leftPod, mirror, rightPod, eq, ans);
   wrap.appendChild(row);
 
-  const strip = el('div', 'doubles-strip');
-  for (let i = 1; i <= 10; i++) {
-    const chip = el('span', `double-chip${i === n ? ' active' : ''}`, `${i}+${i}=${i * 2}`);
-    strip.appendChild(chip);
+  if (!hideAnswer) {
+    const strip = el('div', 'doubles-strip');
+    for (let i = 1; i <= 10; i++) {
+      const chip = el('span', `double-chip${i === n ? ' active' : ''}`, `${i}+${i}=${i * 2}`);
+      strip.appendChild(chip);
+    }
+    wrap.appendChild(strip);
   }
-  wrap.appendChild(strip);
   return wrap;
 }
 
-function renderAlignedTwins(s, extraCount) {
+function renderAlignedTwins(s, extraCount, { hideAnswer = false } = {}) {
   const wrap = el('div', 'visual-stack');
   const frame = el('div', 'twins-align-box');
 
@@ -230,11 +250,18 @@ function renderAlignedTwins(s, extraCount) {
 
   frame.appendChild(extraBox);
   wrap.appendChild(frame);
-  wrap.appendChild(makeEquationBadge(`(${s} + ${s}) + ${extraCount} = ${s * 2} + ${extraCount} = ${s * 2 + extraCount}`, 'gold'));
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer
+        ? `(${s} + ${s}) + ${extraCount} = ${s * 2} + ${extraCount} = ?`
+        : `(${s} + ${s}) + ${extraCount} = ${s * 2} + ${extraCount} = ${s * 2 + extraCount}`,
+      'gold'
+    )
+  );
   return wrap;
 }
 
-function renderMakeTen(ex, onSelectExample, allExamples) {
+function renderMakeTen(ex, onSelectExample, allExamples, { hideAnswer = false } = {}) {
   const a = ex.a;
   const b = ex.b;
   const wrap = el('div', 'visual-stack');
@@ -255,12 +282,12 @@ function renderMakeTen(ex, onSelectExample, allExamples) {
   groupsRow.appendChild(el('span', 'visual-op small', '+'));
   groupsRow.appendChild(el('span', 'make10-pill gold', `${b} gold stars`));
   groupsRow.appendChild(el('span', 'visual-op small', '='));
-  groupsRow.appendChild(el('span', 'make10-pill green', '10 total'));
+  groupsRow.appendChild(el('span', 'make10-pill green', hideAnswer ? '? total' : '10 total'));
   cluster.appendChild(groupsRow);
 
   wrap.appendChild(cluster);
 
-  if (allExamples && onSelectExample) {
+  if (!hideAnswer && allExamples && onSelectExample) {
     const bar = el('div', 'make10-friends-bar');
     bar.appendChild(el('span', 'friends-label', 'Try another Make-10 pair:'));
     allExamples.forEach((item, idx) => {
@@ -279,7 +306,7 @@ function renderMakeTen(ex, onSelectExample, allExamples) {
   return wrap;
 }
 
-function renderAddTen(ex) {
+function renderAddTen(ex, { hideAnswer = false } = {}) {
   const other = ex.a === 10 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
   const flow = el('div', 'pv-flow');
@@ -305,20 +332,20 @@ function renderAddTen(ex) {
 
   const tensCol = el('div', 'pv-box tens');
   tensCol.appendChild(el('span', 'pv-col-label', 'Tens'));
-  tensCol.appendChild(el('strong', 'pv-digit', String(tensDigit)));
+  tensCol.appendChild(el('strong', 'pv-digit', hideAnswer ? '?' : String(tensDigit)));
 
   const onesCol = el('div', 'pv-box ones');
   onesCol.appendChild(el('span', 'pv-col-label', 'Ones'));
-  onesCol.appendChild(el('strong', 'pv-digit', String(onesDigit)));
+  onesCol.appendChild(el('strong', 'pv-digit', hideAnswer ? '?' : String(onesDigit)));
 
   pvBoxes.append(tensCol, onesCol);
   flow.append(tenBlock, plus, onesBlock, arrow, pvBoxes);
   wrap.appendChild(flow);
-  wrap.appendChild(makeEquationBadge(`10 + ${other} = ${total}`, 'gold'));
+  wrap.appendChild(makeEquationBadge(hideAnswer ? `10 + ${other} = ?` : `10 + ${other} = ${total}`, 'gold'));
   return wrap;
 }
 
-function renderAddNine(ex) {
+function renderAddNine(ex, { hideAnswer = false } = {}) {
   const other = ex.a === 9 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
 
@@ -342,6 +369,7 @@ function renderAddNine(ex) {
       max,
       start: other,
       land: other + 9,
+      hideLandLabel: hideAnswer,
       hops: [
         { from: other, to: other + 10, label: '+10 (easy jump!)', tone: 'cyan', arcHeight: 54 },
         { from: other + 10, to: other + 9, label: '−1', tone: 'gold', arcHeight: 30 }
@@ -349,11 +377,18 @@ function renderAddNine(ex) {
     })
   );
 
-  wrap.appendChild(makeEquationBadge(`${other} + 10 = ${other + 10}, then − 1 = ${other + 9}`, 'gold'));
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer
+        ? `${other} + 10 = ${other + 10}, then − 1 = ?`
+        : `${other} + 10 = ${other + 10}, then − 1 = ${other + 9}`,
+      'gold'
+    )
+  );
   return wrap;
 }
 
-function renderBridgeTen(ex) {
+function renderBridgeTen(ex, { hideAnswer = false } = {}) {
   const big = Math.max(ex.a, ex.b);
   const small = Math.min(ex.a, ex.b);
   const need = 10 - big;
@@ -388,7 +423,13 @@ function renderBridgeTen(ex) {
   const arrow = makeFlowArrow(`Move ${need} to fill 10`);
 
   const afterBox = el('div', 'bridge-stage');
-  afterBox.appendChild(el('div', 'bridge-stage-label green', `After: 10 + ${leftover} = ${big + small}`));
+  afterBox.appendChild(
+    el(
+      'div',
+      'bridge-stage-label green',
+      hideAnswer ? `After: 10 + ${leftover} = ?` : `After: 10 + ${leftover} = ${big + small}`
+    )
+  );
   const afterFrames = el('div', 'ten-frames compact');
 
   const f1After = el('div', 'ten-frame compact');
@@ -411,7 +452,7 @@ function renderBridgeTen(ex) {
   return wrap;
 }
 
-function renderCountOn(ex) {
+function renderCountOn(ex, { hideAnswer = false } = {}) {
   const big = Math.max(ex.a, ex.b);
   const small = Math.min(ex.a, ex.b);
   const total = big + small;
@@ -440,14 +481,20 @@ function renderCountOn(ex) {
       max: total,
       start: big,
       land: total,
+      hideLandLabel: hideAnswer,
       hops
     })
   );
-  wrap.appendChild(makeEquationBadge(`Start at ${big}, count up ${small} → ${total}`, 'gold'));
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer ? `Start at ${big}, count up ${small} → ?` : `Start at ${big}, count up ${small} → ${total}`,
+      'gold'
+    )
+  );
   return wrap;
 }
 
-function renderMultZero(ex) {
+function renderMultZero(ex, { hideAnswer = false } = {}) {
   const n = ex.a === 0 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
   const row = el('div', 'zero-wipe-row');
@@ -462,7 +509,7 @@ function renderMultZero(ex) {
   const arrow = makeFlowArrow('0 groups');
 
   const zeroResult = el('div', 'star-pod pod-empty zero-result-pod');
-  zeroResult.appendChild(el('span', 'zero-big', '0'));
+  zeroResult.appendChild(el('span', 'zero-big', hideAnswer ? '?' : '0'));
   zeroResult.appendChild(el('span', 'pod-empty-text', 'Nothing left!'));
 
   row.append(struckPod, arrow, zeroResult);
@@ -470,7 +517,7 @@ function renderMultZero(ex) {
   return wrap;
 }
 
-function renderMultOne(ex) {
+function renderMultOne(ex, { hideAnswer = false } = {}) {
   const n = ex.a === 1 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
   const row = el('div', 'visual-pod-row');
@@ -483,7 +530,7 @@ function renderMultOne(ex) {
   mirror.appendChild(el('span', 'mirror-tag', '× 1 MIRROR'));
 
   const rightPod = el('div', 'star-pod pod-result');
-  rightPod.appendChild(el('span', 'pod-label green', `Stays ${n}`));
+  rightPod.appendChild(el('span', 'pod-label green', hideAnswer ? 'Same number!' : `Stays ${n}`));
   rightPod.appendChild(makeStarCluster(n, 'cyan', 6));
 
   row.append(leftPod, mirror, rightPod);
@@ -491,7 +538,7 @@ function renderMultOne(ex) {
   return wrap;
 }
 
-function renderMultTwo(ex) {
+function renderMultTwo(ex, { hideAnswer = false } = {}) {
   const n = ex.a === 2 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
   const row = el('div', 'visual-pod-row');
@@ -507,14 +554,14 @@ function renderMultTwo(ex) {
   pod2.appendChild(makeStarCluster(n, 'gold', 6));
 
   const eq = el('span', 'visual-op', '=');
-  const res = makeEquationBadge(`${n * 2}`, 'gold');
+  const res = makeEquationBadge(hideAnswer ? '?' : `${n * 2}`, 'gold');
 
   row.append(pod1, plus, pod2, eq, res);
   wrap.appendChild(row);
   return wrap;
 }
 
-function renderMultTen(ex) {
+function renderMultTen(ex, { hideAnswer = false } = {}) {
   const n = ex.a === 10 ? ex.b : ex.a;
   const digits = String(n).split('');
   const wrap = el('div', 'visual-stack');
@@ -539,13 +586,13 @@ function renderMultTen(ex) {
   const after = el('div', 'pv-boxes');
   if (digits.length === 2) {
     const h = el('div', 'pv-box hundreds');
-    h.append(el('span', 'pv-col-label', 'Hundreds'), el('strong', 'pv-digit', digits[0]));
+    h.append(el('span', 'pv-col-label', 'Hundreds'), el('strong', 'pv-digit', hideAnswer ? '?' : digits[0]));
     const t = el('div', 'pv-box tens');
-    t.append(el('span', 'pv-col-label', 'Tens'), el('strong', 'pv-digit', digits[1]));
+    t.append(el('span', 'pv-col-label', 'Tens'), el('strong', 'pv-digit', hideAnswer ? '?' : digits[1]));
     after.append(h, t);
   } else {
     const t = el('div', 'pv-box tens');
-    t.append(el('span', 'pv-col-label', 'Tens'), el('strong', 'pv-digit', digits[0]));
+    t.append(el('span', 'pv-col-label', 'Tens'), el('strong', 'pv-digit', hideAnswer ? '?' : digits[0]));
     after.append(t);
   }
   const newZero = el('div', 'pv-box zero-snap');
@@ -560,7 +607,12 @@ function renderMultTen(ex) {
     bars.appendChild(el('span', 'ten-bar-pill', '10'));
   }
   wrap.appendChild(bars);
-  wrap.appendChild(makeEquationBadge(`${n} × 10 = ${n * 10} (${n} tens)`, 'gold'));
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer ? `${n} × 10 = ? (${n} tens)` : `${n} × 10 = ${n * 10} (${n} tens)`,
+      'gold'
+    )
+  );
   return wrap;
 }
 
@@ -572,7 +624,7 @@ function makeTenBars(count, pillClass = '', label = '10') {
   return row;
 }
 
-function renderHalfEven(ex) {
+function renderHalfEven(ex, { hideAnswer = false } = {}) {
   const a = ex.a;
   const half = a / 2;
   const wrap = el('div', 'visual-stack');
@@ -581,25 +633,25 @@ function renderHalfEven(ex) {
 
   const startCard = el('div', 'half-grid-card step-ten');
   startCard.appendChild(el('div', 'half-stage-tag cyan', `Start: ${a}`));
-  startCard.appendChild(el('div', 'half-stage-sub', `Two equal rows of ${half}`));
+  startCard.appendChild(el('div', 'half-stage-sub', hideAnswer ? 'Split into 2 equal rows' : `Two equal rows of ${half}`));
   const startBox = el('div', 'full-ten-box');
   startBox.appendChild(makeDotGrid(2, half, 'cyan', true));
   startCard.appendChild(startBox);
 
   const splitCard = el('div', 'half-grid-card step-half');
-  splitCard.appendChild(el('div', 'half-stage-tag gold', `${a} ÷ 2 = ${half}`));
+  splitCard.appendChild(el('div', 'half-stage-tag gold', hideAnswer ? `${a} ÷ 2 = ?` : `${a} ÷ 2 = ${half}`));
 
   const splitStack = el('div', 'half-twin-split');
 
   const keepSide = el('div', 'half-side keep');
-  keepSide.appendChild(el('div', 'half-side-label gold', `Keep 1 twin: ${half}`));
+  keepSide.appendChild(el('div', 'half-side-label gold', hideAnswer ? 'Keep 1 twin row' : `Keep 1 twin: ${half}`));
   keepSide.appendChild(makeDotGrid(1, half, 'gold', true));
 
   const cutLine = el('div', 'half-h-cut-line');
   cutLine.appendChild(el('span', 'cut-badge', '✂ Half'));
 
   const cutSide = el('div', 'half-side cut');
-  cutSide.appendChild(el('div', 'half-side-label muted', `Other half: ${half}`));
+  cutSide.appendChild(el('div', 'half-side-label muted', hideAnswer ? 'Other half' : `Other half: ${half}`));
   cutSide.appendChild(makeDotGrid(1, half, 'dimmed', true));
 
   splitStack.append(keepSide, cutLine, cutSide);
@@ -608,17 +660,19 @@ function renderHalfEven(ex) {
   flow.append(startCard, makeFlowArrow('✂ Split in half'), splitCard);
   wrap.appendChild(flow);
 
-  const strip = el('div', 'doubles-strip');
-  for (let i = 1; i <= 12; i++) {
-    const val = i * 2;
-    strip.appendChild(el('span', `double-chip${val === a ? ' active' : ''}`, `${val}→${i}`));
+  if (!hideAnswer) {
+    const strip = el('div', 'doubles-strip');
+    for (let i = 1; i <= 12; i++) {
+      const val = i * 2;
+      strip.appendChild(el('span', `double-chip${val === a ? ' active' : ''}`, `${val}→${i}`));
+    }
+    wrap.appendChild(strip);
+    wrap.appendChild(makeEquationBadge(`Because ${half} + ${half} = ${a}, ${a} ÷ 2 = ${half}`, 'gold'));
   }
-  wrap.appendChild(strip);
-  wrap.appendChild(makeEquationBadge(`Because ${half} + ${half} = ${a}, ${a} ÷ 2 = ${half}`, 'gold'));
   return wrap;
 }
 
-function renderHalfTenEven(ex) {
+function renderHalfTenEven(ex, { hideAnswer = false } = {}) {
   const a = ex.a;
   const tens = a / 10;
   const halfTens = tens / 2;
@@ -632,11 +686,11 @@ function renderHalfTenEven(ex) {
   startCard.appendChild(makeTenBars(tens));
 
   const splitCard = el('div', 'half-grid-card step-half');
-  splitCard.appendChild(el('div', 'half-stage-tag gold', `${a} ÷ 2 = ${ans}`));
+  splitCard.appendChild(el('div', 'half-stage-tag gold', hideAnswer ? `${a} ÷ 2 = ?` : `${a} ÷ 2 = ${ans}`));
 
   const sides = el('div', 'half-grid-sides');
   const keepSide = el('div', 'half-side keep');
-  keepSide.appendChild(el('div', 'half-side-label gold', `Keep ${halfTens} tens = ${ans}`));
+  keepSide.appendChild(el('div', 'half-side-label gold', hideAnswer ? `Keep ${halfTens} tens` : `Keep ${halfTens} tens = ${ans}`));
   keepSide.appendChild(makeTenBars(halfTens, 'gold'));
 
   const cutLine = el('div', 'half-cut-line');
@@ -651,11 +705,16 @@ function renderHalfTenEven(ex) {
 
   flow.append(startCard, makeFlowArrow('✂ Split bars in half'), splitCard);
   wrap.appendChild(flow);
-  wrap.appendChild(makeEquationBadge(`Half of ${tens} is ${halfTens} → ${a} ÷ 2 = ${ans}`, 'gold'));
+  wrap.appendChild(
+    makeEquationBadge(
+      hideAnswer ? `Half of ${tens} tens → ${a} ÷ 2 = ?` : `Half of ${tens} is ${halfTens} → ${a} ÷ 2 = ${ans}`,
+      'gold'
+    )
+  );
   return wrap;
 }
 
-function renderHalfTenOdd(ex) {
+function renderHalfTenOdd(ex, { hideAnswer = false } = {}) {
   const a = ex.a;
   const lowerEven = a - 10;
   const lowerTens = lowerEven / 10;
@@ -671,11 +730,11 @@ function renderHalfTenOdd(ex) {
   startCard.appendChild(startBars);
 
   const splitCard = el('div', 'half-grid-card step-half');
-  splitCard.appendChild(el('div', 'half-stage-tag gold', `${a} ÷ 2 = ${ans}`));
+  splitCard.appendChild(el('div', 'half-stage-tag gold', hideAnswer ? `${a} ÷ 2 = ?` : `${a} ÷ 2 = ${ans}`));
 
   const sides = el('div', 'half-grid-sides');
   const keepSide = el('div', 'half-side keep');
-  keepSide.appendChild(el('div', 'half-side-label gold', `Keep ${ans}`));
+  keepSide.appendChild(el('div', 'half-side-label gold', hideAnswer ? 'Keep this half' : `Keep ${ans}`));
   const keepBars = makeTenBars(lowerTens / 2, 'gold');
   keepBars.appendChild(el('span', 'ten-bar-pill half-five', '5'));
   keepSide.appendChild(keepBars);
@@ -684,7 +743,7 @@ function renderHalfTenOdd(ex) {
   cutLine.appendChild(el('span', 'cut-badge', '✂ Half'));
 
   const cutSide = el('div', 'half-side cut');
-  cutSide.appendChild(el('div', 'half-side-label muted', `Cut ${ans}`));
+  cutSide.appendChild(el('div', 'half-side-label muted', hideAnswer ? 'Cut away' : `Cut ${ans}`));
   const cutBars = makeTenBars(lowerTens / 2, 'dimmed');
   cutBars.appendChild(el('span', 'ten-bar-pill dimmed', '5'));
   cutSide.appendChild(cutBars);
@@ -696,9 +755,11 @@ function renderHalfTenOdd(ex) {
   wrap.appendChild(flow);
   wrap.appendChild(
     makeEquationBadge(
-      a === 10
-        ? '10 splits into 5 + 5 → 10 ÷ 2 = 5'
-        : `Half of ${lowerEven} (${lowerEven / 2}) + Half of 10 (5) → ${a} ÷ 2 = ${ans}`,
+      hideAnswer
+        ? (a === 10 ? '10 splits into 5 + 5 → ?' : `Half of ${lowerEven} + Half of 10 → ?`)
+        : (a === 10
+          ? '10 splits into 5 + 5 → 10 ÷ 2 = 5'
+          : `Half of ${lowerEven} (${lowerEven / 2}) + Half of 10 (5) → ${a} ÷ 2 = ${ans}`),
       'gold'
     )
   );
@@ -716,7 +777,7 @@ function makeDotGrid(rows, cols, dotClass, compact = false) {
   return grid;
 }
 
-function renderMultFive(ex) {
+function renderMultFive(ex, { hideAnswer = false } = {}) {
   const n = ex.a === 5 ? ex.b : ex.a;
   const tenAns = n * 10;
   const fiveAns = n * 5;
@@ -734,12 +795,12 @@ function renderMultFive(ex) {
 
   const stepHalfCard = el('div', 'half-grid-card step-half');
   stepHalfCard.appendChild(el('div', 'half-stage-tag gold', 'Step 2: Cut in Half'));
-  stepHalfCard.appendChild(el('div', 'half-stage-eq gold', `${n} × 5 = ${fiveAns}`));
+  stepHalfCard.appendChild(el('div', 'half-stage-eq gold', hideAnswer ? `${n} × 5 = ?` : `${n} × 5 = ${fiveAns}`));
 
   const sides = el('div', 'half-grid-sides');
 
   const leftHalf = el('div', 'half-side keep');
-  leftHalf.appendChild(el('div', 'half-side-label gold', `Keep 5 across (${fiveAns})`));
+  leftHalf.appendChild(el('div', 'half-side-label gold', hideAnswer ? 'Keep 5 across' : `Keep 5 across (${fiveAns})`));
   leftHalf.appendChild(makeDotGrid(n, 5, 'gold', true));
 
   const cutLine = el('div', 'half-cut-line');
@@ -758,12 +819,12 @@ function renderMultFive(ex) {
   const flow = el('div', 'cascade-flow');
   flow.appendChild(makeEquationBadge(`${n} × 10 = ${tenAns}`, 'cyan'));
   flow.appendChild(makeFlowArrow('Half (÷ 2)'));
-  flow.appendChild(makeEquationBadge(`${n} × 5 = ${fiveAns}`, 'gold'));
+  flow.appendChild(makeEquationBadge(hideAnswer ? `${n} × 5 = ?` : `${n} × 5 = ${fiveAns}`, 'gold'));
   wrap.appendChild(flow);
   return wrap;
 }
 
-function renderMultFour(ex) {
+function renderMultFour(ex, { hideAnswer = false } = {}) {
   const n = ex.a === 4 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
   const flow = el('div', 'cascade-flow');
@@ -779,7 +840,7 @@ function renderMultFour(ex) {
   step2.appendChild(twoGroups);
 
   const step3 = el('div', 'cascade-stage highlight');
-  step3.appendChild(el('span', 'cascade-tag gold', `×4 = ${n * 4}`));
+  step3.appendChild(el('span', 'cascade-tag gold', hideAnswer ? '×4 = ?' : `×4 = ${n * 4}`));
   const fourGroups = el('div', 'cascade-mini-groups');
   fourGroups.append(
     el('span', 'group-pill gold', String(n * 2)),
@@ -792,7 +853,7 @@ function renderMultFour(ex) {
   return wrap;
 }
 
-function renderMultNine(ex) {
+function renderMultNine(ex, { hideAnswer = false } = {}) {
   const n = ex.a === 9 ? ex.b : ex.a;
   const wrap = el('div', 'visual-stack');
 
@@ -812,12 +873,12 @@ function renderMultNine(ex) {
   const flow = el('div', 'cascade-flow');
   flow.appendChild(makeEquationBadge(`10 × ${n} = ${n * 10}`, 'cyan'));
   flow.appendChild(makeFlowArrow(`Take away ${n}`));
-  flow.appendChild(makeEquationBadge(`9 × ${n} = ${n * 9}`, 'gold'));
+  flow.appendChild(makeEquationBadge(hideAnswer ? `9 × ${n} = ?` : `9 × ${n} = ${n * 9}`, 'gold'));
   wrap.appendChild(flow);
   return wrap;
 }
 
-function renderMultSplit(ex, partAFn) {
+function renderMultSplit(ex, partAFn, { hideAnswer = false } = {}) {
   const { partA, partB, other } = partAFn(ex);
   const totalRows = partA + partB;
   const wrap = el('div', 'visual-stack');
@@ -842,7 +903,7 @@ function renderMultSplit(ex, partAFn) {
   cardB.textContent = `${partB} × ${other} = ${partB * other}`;
   const eq = el('span', 'visual-op small', '=');
   const cardTotal = el('div', 'split-part-card green');
-  cardTotal.textContent = `${totalRows * other}`;
+  cardTotal.textContent = hideAnswer ? '?' : `${totalRows * other}`;
 
   partsRow.append(cardA, plus, cardB, eq, cardTotal);
   splitWrap.appendChild(partsRow);
@@ -1513,79 +1574,83 @@ export const LESSONS = {
   }
 };
 
-export function renderLessonVisual(visualType, example, onSelectExample, allExamples) {
+export function renderLessonVisual(visualType, example, onSelectExample, allExamples, options = {}) {
   switch (visualType) {
     case 'addZero':
-      return renderAddZero(example);
+      return renderAddZero(example, options);
     case 'addOne':
-      return renderAddOne(example);
+      return renderAddOne(example, options);
     case 'hopTwo':
-      return renderHopTwo(example);
+      return renderHopTwo(example, options);
     case 'doubles':
-      return renderDoubles(example);
+      return renderDoubles(example, options);
     case 'nearDoubles': {
       const s = Math.min(example.a, example.b);
-      return renderAlignedTwins(s, 1);
+      return renderAlignedTwins(s, 1, options);
     }
     case 'makeTen':
-      return renderMakeTen(example, onSelectExample, allExamples);
+      return renderMakeTen(example, onSelectExample, allExamples, options);
     case 'addTen':
-      return renderAddTen(example);
+      return renderAddTen(example, options);
     case 'addNine':
-      return renderAddNine(example);
+      return renderAddNine(example, options);
     case 'bridgeTen':
-      return renderBridgeTen(example);
+      return renderBridgeTen(example, options);
     case 'countOn':
-      return renderCountOn(example);
+      return renderCountOn(example, options);
     case 'doublesPlusTwo': {
       const s = Math.min(example.a, example.b);
-      return renderAlignedTwins(s, 2);
+      return renderAlignedTwins(s, 2, options);
     }
     case 'multZero':
-      return renderMultZero(example);
+      return renderMultZero(example, options);
     case 'multOne':
-      return renderMultOne(example);
+      return renderMultOne(example, options);
     case 'multTwo':
-      return renderMultTwo(example);
+      return renderMultTwo(example, options);
     case 'halfEven':
-      return renderHalfEven(example);
+      return renderHalfEven(example, options);
     case 'multTen':
-      return renderMultTen(example);
+      return renderMultTen(example, options);
     case 'halfTenEven':
-      return renderHalfTenEven(example);
+      return renderHalfTenEven(example, options);
     case 'halfTenOdd':
-      return renderHalfTenOdd(example);
+      return renderHalfTenOdd(example, options);
     case 'multFive':
-      return renderMultFive(example);
+      return renderMultFive(example, options);
     case 'multFour':
-      return renderMultFour(example);
+      return renderMultFour(example, options);
     case 'multNine':
-      return renderMultNine(example);
+      return renderMultNine(example, options);
     case 'multSplit3':
       return renderMultSplit(example, ex => ({
         partA: 2,
         partB: 1,
         other: ex.a === 3 ? ex.b : ex.a
-      }));
+      }), options);
     case 'multSplit5':
       return renderMultSplit(example, ex => ({
         partA: 5,
         partB: ex.a - 5,
         other: ex.b
-      }));
+      }), options);
     case 'multSplit11':
       return renderMultSplit(example, ex => ({
         partA: 10,
         partB: 1,
         other: ex.b
-      }));
+      }), options);
     case 'multSplit12':
       return renderMultSplit(example, ex => ({
         partA: 10,
         partB: 2,
         other: ex.b
-      }));
+      }), options);
     default:
       return el('div', 'muted', 'Visual preview');
   }
+}
+
+export function renderPracticeVisual(visualType, fact) {
+  return renderLessonVisual(visualType, fact, null, null, { hideAnswer: true });
 }

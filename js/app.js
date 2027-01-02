@@ -28,7 +28,7 @@ import {
     FACT_MASTERY_STREAK
 } from './engine.js';
 import { playCorrect, playWrong, playLevelUp } from './audio.js';
-import { LESSONS, renderLessonVisual } from './lessons.js';
+import { LESSONS, renderLessonVisual, renderPracticeVisual } from './lessons.js';
 
 const store = loadStore();
 
@@ -355,6 +355,7 @@ function renderHome() {
 
 function canShowVisual(q) {
     return (
+        Boolean(q.visualType) ||
         q.op === 'half' ||
         (q.op === '+' && q.a <= 10 && q.b <= 10) ||
         (q.op === '×' && (q.a === 0 || q.b === 0 || (q.a > 0 && q.b > 0 && q.a <= 12 && q.b <= 12)))
@@ -915,6 +916,14 @@ function renderVisual(q) {
     const stage = el('visualStage');
     stage.innerHTML = '';
     if (!session.showVisual) return;
+
+    if (q.visualType) {
+        const wrap = document.createElement('div');
+        wrap.className = 'practice-trick-visual';
+        wrap.appendChild(renderPracticeVisual(q.visualType, q));
+        stage.appendChild(wrap);
+        return;
+    }
 
     if (q.op === '+' && q.a <= 10 && q.b <= 10) {
         const aCount = q.a;
