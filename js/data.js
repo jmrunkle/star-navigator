@@ -12,6 +12,155 @@ function range(start, end) {
   return out;
 }
 
+const ADD_ORDER = [
+  'add-0-1', 'add-2', 'add-make-10', 'add-10',
+  'add-doubles', 'add-near-doubles', 'add-9', 'add-8-bridge', 'add-3-4-5-6'
+];
+
+const MULT_ORDER = [
+  'mult-0-1', 'mult-2', 'mult-halves', 'mult-10', 'mult-half-10',
+  'mult-5', 'mult-4', 'mult-9', 'mult-3', 'mult-6-7-8', 'mult-11-12'
+];
+
+function resolveEasierAddition(stageId, a, b) {
+  const idx = ADD_ORDER.indexOf(stageId);
+  if (idx <= 0) return null;
+
+  if (a === 0 || b === 0) {
+    const other = a === 0 ? b : a;
+    return {
+      hint: `Easier trick (+0): Adding 0 adds nothing — ${other} stays the same`,
+      visualType: 'addZero'
+    };
+  }
+  if (a === 1 || b === 1) {
+    const other = a === 1 ? b : a;
+    return {
+      hint: `Easier trick (+1): Just jump 1 number after ${other}`,
+      visualType: 'addOne'
+    };
+  }
+  if (idx > ADD_ORDER.indexOf('add-2') && (a === 2 || b === 2)) {
+    const other = a === 2 ? b : a;
+    if (a + b === 10) {
+      return {
+        hint: `Easier trick (Make 10 or +2): ${a} and ${b} are Make-10 friends — or hop 2 past ${other}`,
+        visualType: 'makeTen'
+      };
+    }
+    return {
+      hint: `Easier trick (+2): Start at ${other} and hop forward 2 (${other} → ${other + 1} → ?)`,
+      visualType: 'hopTwo'
+    };
+  }
+  if (idx > ADD_ORDER.indexOf('add-make-10') && a + b === 10) {
+    return {
+      hint: `Easier trick (Make 10): ${a} and ${b} are Make-10 friends — they fill one whole 10`,
+      visualType: 'makeTen'
+    };
+  }
+  if (idx > ADD_ORDER.indexOf('add-10') && (a === 10 || b === 10)) {
+    const other = a === 10 ? b : a;
+    return {
+      hint: other === 10
+        ? 'Easier trick (+10): Two full tens (10 and 10 more)'
+        : `Easier trick (+10): 1 ten plus ${other} ones — put a 1 in the tens place`,
+      visualType: 'addTen'
+    };
+  }
+  if (idx > ADD_ORDER.indexOf('add-doubles') && a === b) {
+    return {
+      hint: `Easier trick (Doubles): Twin pair ${a} + ${a} (or Make 10: ${a} + ${10 - a} = 10, plus ${a - (10 - a)})`,
+      visualType: 'doubles'
+    };
+  }
+  if (idx > ADD_ORDER.indexOf('add-near-doubles') && Math.abs(a - b) === 1) {
+    const s = Math.min(a, b);
+    const big = Math.max(a, b);
+    const need = 10 - big;
+    return {
+      hint: big < 10 && a + b > 10
+        ? `Easier trick (Near Twins): Double ${s} (${s * 2}) + 1 (or bridge to 10: 10 + ${s - need})`
+        : `Easier trick (Near Twins): Double ${s} (${s} + ${s} = ${s * 2}), then add 1 more`,
+      visualType: 'nearDoubles'
+    };
+  }
+  return null;
+}
+
+function resolveEasierMult(stageId, a, b) {
+  const idx = MULT_ORDER.indexOf(stageId);
+  if (idx <= 0) return null;
+
+  if (a === 0 || b === 0) {
+    return {
+      hint: 'Easier trick (×0): Multiplying by 0 wipes everything out to 0',
+      visualType: 'multZero'
+    };
+  }
+  if (a === 1 || b === 1) {
+    const other = a === 1 ? b : a;
+    return {
+      hint: `Easier trick (×1 Mirror): ${other} × 1 stays the same`,
+      visualType: 'multOne'
+    };
+  }
+  if (idx > MULT_ORDER.indexOf('mult-2') && (a === 2 || b === 2)) {
+    const other = a === 2 ? b : a;
+    if (stageId === 'mult-10') {
+      return {
+        hint: `Two easy ways: ×10 puts a 0 after 2, or ×2 just doubles 10 (10 + 10)`,
+        visualType: 'multTen'
+      };
+    }
+    return {
+      hint: `Easier trick (×2): Just double ${other} (${other} + ${other})!`,
+      visualType: 'multTwo'
+    };
+  }
+  if (idx > MULT_ORDER.indexOf('mult-10') && (a === 10 || b === 10)) {
+    const other = a === 10 ? b : a;
+    return {
+      hint: `Easier trick (×10 Warp Ten): Take ${other} and put a 0 at the end (${other} tens)`,
+      visualType: 'multTen'
+    };
+  }
+  if (idx > MULT_ORDER.indexOf('mult-5') && (a === 5 || b === 5)) {
+    const other = a === 5 ? b : a;
+    return {
+      hint: `Easier trick (×5): Half of ${other} × 10 (${other * 10})`,
+      visualType: 'multFive'
+    };
+  }
+  if (stageId === 'mult-3' && (a === 4 || b === 4)) {
+    return {
+      hint: 'Tri-Star: Double 4 (8) + 4 — or Double-Double: double 3 (6), double again!',
+      visualType: 'multSplit3'
+    };
+  }
+  if (stageId === 'mult-3' && (a === 9 || b === 9)) {
+    return {
+      hint: 'Easier trick (×9): Start with 10 × 3 (30) and subtract 3 — or double 9 (18) + 9',
+      visualType: 'multNine'
+    };
+  }
+  return null;
+}
+
+function applyEasierTricks(stages) {
+  return stages.map(stage => ({
+    ...stage,
+    facts: stage.facts.map(f => {
+      const override = f.op === '+'
+        ? resolveEasierAddition(stage.id, f.a, f.b)
+        : f.op === '×'
+          ? resolveEasierMult(stage.id, f.a, f.b)
+          : null;
+      return override ? { ...f, hint: override.hint, visualType: override.visualType } : f;
+    })
+  }));
+}
+
 export const ADDITION_STAGES = [
   {
     id: 'add-0-1',
@@ -286,8 +435,8 @@ export const MULTIPLICATION_STAGES = [
 ];
 
 export const ALL_TRACKS = {
-  addition: ADDITION_STAGES,
-  multiplication: MULTIPLICATION_STAGES
+  addition: applyEasierTricks(ADDITION_STAGES),
+  multiplication: applyEasierTricks(MULTIPLICATION_STAGES)
 };
 
 export const REWARD_EMOJIS = {

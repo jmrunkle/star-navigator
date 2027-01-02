@@ -1383,7 +1383,7 @@ export const LESSONS = {
         badge: 'The Trick',
         title: 'Half-Warp: Multiply by 10, Then Cut in Half',
         rule: 'First multiply the number by 10 (just put a 0 at the end). Then slice that result right down the middle to take half! Every ×5 answer ends in 0 (for even numbers) or 5 (for odd numbers).',
-        tip: 'For odd numbers like 7 × 5: 7 × 10 = 70. Split 70 into 60 + 10, take half of each (30 + 5), and you get 35!',
+        tip: 'Shortcut watch: for 5×1, 5×2, or 5×10, your earlier ×1, ×2, and ×10 tricks are even faster! For odd numbers like 7 × 5: 7 × 10 = 70 → half of 60 (30) + half of 10 (5) = 35.',
         visualType: 'multFive',
         examples: [
           { a: 5, b: 6 },
@@ -1423,6 +1423,7 @@ export const LESSONS = {
         badge: 'The Trick',
         title: 'Double-Double: Double Once, Then Double Again',
         rule: 'First double the number to find ×2. Then double that new number one more time to get ×4.',
+        tip: 'Shortcut watch: for 4×1, 4×2 (just double 4!), 4×5, or 4×10, use those faster earlier tricks instead of double-doubling.',
         visualType: 'multFour',
         examples: [
           { a: 4, b: 3 },
@@ -1449,6 +1450,7 @@ export const LESSONS = {
         badge: 'The Trick',
         title: 'The 9s Nebula: Multiply by 10, Minus One Group',
         rule: 'Start with 10 groups of the number (×10), then cross out 1 group of that number to leave 9 groups.',
+        tip: 'Shortcut watch: for 9×1, 9×2, 9×5, or 9×10, your earlier ×1, ×2, ×5, and ×10 tricks are even faster!',
         visualType: 'multNine',
         examples: [
           { a: 9, b: 4 },
@@ -1475,6 +1477,7 @@ export const LESSONS = {
         badge: 'The Trick',
         title: 'Tri-Star: Double Plus One More Group',
         rule: 'Break 3 into 2 + 1. First double the number (×2), then add one more of that number.',
+        tip: 'Shortcut watch: for 3×1, 3×2, 3×5, or 3×10, your earlier ×1, ×2, ×5, and ×10 tricks are even faster!',
         visualType: 'multSplit3',
         examples: [
           { a: 3, b: 4 },
